@@ -128,7 +128,7 @@ export class Player {
     this.mesh = createPlayer();
     scene.add(this.mesh);
     this.colliders = colliders;
-    this.pos = new THREE.Vector3(0, 0, 236);
+    this.pos = new THREE.Vector3(12, 0, 222);
     this.yaw = Math.PI;
     this.vy = 0; this.y = 0;
     this.speed = 0;
