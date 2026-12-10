@@ -3,6 +3,37 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const cache = new Map();
 
+// Photographic source crops live in assets/textures/. They are loaded before the
+// world is built and, where a crop exists for a surface, it replaces the
+// procedurally painted version of that texture.
+export const PHOTO = {};
+function loadPhoto(key, url) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => { PHOTO[key] = img; res(true); };
+    img.onerror = () => res(false);
+    img.src = url;
+  });
+}
+export async function preloadPhotos(base = 'assets/textures/') {
+  await Promise.all([
+    loadPhoto('lattice', base + 'src_lattice.png'),
+    loadPhoto('scallop', base + 'src_scallop.png'),
+    loadPhoto('slab', base + 'src_plaza_slab.png'),
+    loadPhoto('asphalt', base + 'src_asphalt.png'),
+    loadPhoto('brick', base + 'src_brick.png'),
+  ]);
+}
+function photoTexture(key, repeat) {
+  const img = PHOTO[key];
+  if (!img) return null;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  c.getContext('2d').drawImage(img, 0, 0);
+  return finish(c, { repeat, aniso: 8 });
+}
+
+
 function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -311,6 +342,8 @@ export function courtTexture() {
 // and dusty maroon, laid in a grid. This is the floor of the real campus plaza.
 export function plazaTexture() {
   if (cache.has('plaza')) return cache.get('plaza');
+  const photo = photoTexture('scallop', [16, 16]);
+  if (photo) { cache.set('plaza', photo); return photo; }
   const S = 256;
   const c = canvas(S, S);
   const g = c.getContext('2d');
@@ -442,6 +475,8 @@ export function skyCubeTexture() {
 // in cream and tan tones.
 export function plazaLatticeTexture() {
   if (cache.has('plazalattice')) return cache.get('plazalattice');
+  const photo = photoTexture('lattice', [22, 24]);
+  if (photo) { cache.set('plazalattice', photo); return photo; }
   const S = 256;
   const c = canvas(S, S);
   const g = c.getContext('2d');

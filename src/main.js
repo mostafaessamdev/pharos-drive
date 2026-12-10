@@ -1,6 +1,7 @@
 // فاروس درايف — bootstrap, input, camera, missions.
 import * as THREE from '../vendor/three.module.min.js';
 import { buildCampus, PLAN, CAMPUS } from './world.js';
+import { preloadPhotos } from './textures.js';
 import { Player, Car, createCollectible } from './actors.js';
 import { Traffic, Crowd, makeLoop } from './city.js';
 
@@ -1006,8 +1007,8 @@ function main() {
   initRenderer();
   setupInput();
   // build after a frame so the loading screen paints first
-  requestAnimationFrame(() => {
-    try { build(); } catch (e) { fail('فشل تحميل الكامبس: ' + (e.message || e)); return; }
+  requestAnimationFrame(async () => {
+    try { await preloadPhotos(); build(); } catch (e) { fail('فشل تحميل الكامبس: ' + (e.message || e)); return; }
     loading.classList.add('hidden');
     start.classList.remove('hidden');
     $('play').addEventListener('click', startGame);
