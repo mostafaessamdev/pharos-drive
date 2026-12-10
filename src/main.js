@@ -20,6 +20,7 @@ let renderer, scene, camera, clock;
 let player, cars = [], items = [], world;
 let state = 'loading';              // loading | menu | playing
 let activeCar = null;
+const MIN_CAM_DIST = 3.4;
 let camYaw = 3.05, camPitch = 0.06, camDist = 8.2;
 let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
@@ -680,11 +681,14 @@ function buildCamGrid(colliders) {
     }
   }
 }
+// Only solid mass counts as an occluder. Thin posts, palm trunks, poles and
+// planters must never shove the camera, so they are skipped here.
 function camBlocked(px, py, pz) {
   if (!camGrid) return false;
   const list = camGrid.get(Math.floor(px / 24) + ',' + Math.floor(pz / 24));
   if (!list) return false;
   for (const c of list) {
+    if ((c.w || 0) < 1.6 || (c.d || 0) < 1.6) continue;
     if (py < (c.h || 3) && Math.abs(px - c.x) < c.w / 2 && Math.abs(pz - c.z) < c.d / 2) return true;
   }
   return false;
@@ -715,14 +719,23 @@ function updateCamera(dt) {
   _dir.set(Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
   _want.copy(camFocus).addScaledVector(_dir, -dist);
   _want.y = Math.max(1.3, _want.y + 1.0);
-  let shrink = 1;
-  for (let i = 1; i <= 5; i++) {
-    const t = i / 5;
+  let shrink = 1, blocked = false;
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 6;
     if (camBlocked(camFocus.x + (_want.x - camFocus.x) * t,
                    camFocus.y + (_want.y - camFocus.y) * t,
-                   camFocus.z + (_want.z - camFocus.z) * t)) { shrink = Math.max(0.12, (i - 1) / 5); break; }
+                   camFocus.z + (_want.z - camFocus.z) * t)) { shrink = Math.max(0, (i - 1) / 6); blocked = true; break; }
   }
-  if (shrink < 1) _want.lerpVectors(camFocus, _want, shrink);
+  // Never let the pull-in reach the player's neck: hold a floor and lift the
+  // camera up and over the obstruction instead.
+  const floor = Math.min(1, MIN_CAM_DIST / Math.max(0.001, dist));
+  if (blocked) {
+    if (shrink < floor) {
+      shrink = floor;
+      _want.y += 2.6;
+    }
+    _want.lerpVectors(camFocus, _want, shrink);
+  }
   camera.position.lerp(_want, 1 - Math.exp(-dt * 10));
   camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
 
@@ -887,10 +900,11 @@ function snapCamera() {
   const h = activeCar ? 2.35 : 1.5 + player.y;
   camFocus.set(f.x, h, f.z);
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+  const d = Math.max(MIN_CAM_DIST, camDist);
   camera.position.set(
-    camFocus.x - Math.sin(camYaw) * cp * camDist,
-    Math.max(1.3, camFocus.y - sp * camDist + 1.0),
-    camFocus.z - Math.cos(camYaw) * cp * camDist,
+    camFocus.x - Math.sin(camYaw) * cp * d,
+    Math.max(1.3, camFocus.y - sp * d + 1.0),
+    camFocus.z - Math.cos(camYaw) * cp * d,
   );
   camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
 }
