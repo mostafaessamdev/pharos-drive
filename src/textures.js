@@ -258,6 +258,79 @@ export function courtTexture() {
   return t;
 }
 
+// The plaza floor: large patterned panels with a scalloped motif in cream, beige
+// and dusty maroon, laid in a grid. This is the floor of the real campus plaza.
+export function plazaTexture() {
+  if (cache.has('plaza')) return cache.get('plaza');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#e6dcc6'; g.fillRect(0, 0, S, S);
+  const cell = 64;
+  for (let i = 0; i < S / cell; i++) {
+    for (let j = 0; j < S / cell; j++) {
+      const x0 = i * cell, y0 = j * cell;
+      const alt = (i + j) % 2 === 0;
+      g.fillStyle = alt ? '#efe6d2' : '#e2d6bd';
+      g.fillRect(x0, y0, cell, cell);
+      // scalloped bands inside each panel
+      for (let k = 0; k < 3; k++) {
+        const y = y0 + 12 + k * 18;
+        g.fillStyle = k === 1 ? '#a8746a' : '#cdbb9a';
+        g.beginPath();
+        for (let x = 0; x <= cell; x += 16) {
+          g.arc(x0 + x, y, 8, Math.PI, 0, false);
+        }
+        g.lineTo(x0 + cell, y + 7);
+        g.lineTo(x0, y + 7);
+        g.closePath();
+        g.fill();
+      }
+    }
+  }
+  g.strokeStyle = 'rgba(120,100,80,.35)'; g.lineWidth = 2;
+  for (let i = 0; i <= S; i += cell) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke();
+  }
+  const t = finish(c, { repeat: [26, 17], aniso: 4 });
+  cache.set('plaza', t);
+  return t;
+}
+
+// blue reflective curtain wall: vertical mullions, floor bands, sky streaks
+export function curtainTexture() {
+  if (cache.has('curtain')) return cache.get('curtain');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, S * 0.4, S);
+  gr.addColorStop(0, '#8fc4de');
+  gr.addColorStop(.35, '#5e9dc4');
+  gr.addColorStop(.7, '#3d7799');
+  gr.addColorStop(1, '#2b5c78');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  // sky reflection streaks
+  g.fillStyle = 'rgba(255,240,220,.16)';
+  for (let i = 0; i < 5; i++) {
+    const x = 14 + i * 52;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 26, 0); g.lineTo(x - 18, S); g.lineTo(x - 44, S); g.closePath(); g.fill();
+  }
+  // floor bands
+  g.fillStyle = 'rgba(226,236,241,.85)';
+  for (let y = 0; y < S; y += 64) g.fillRect(0, y, S, 5);
+  g.fillStyle = 'rgba(20,50,70,.25)';
+  for (let y = 5; y < S; y += 64) g.fillRect(0, y, S, 3);
+  // vertical mullions
+  g.fillStyle = 'rgba(232,241,246,.75)';
+  for (let x = 0; x < S; x += 32) g.fillRect(x, 0, 3, S);
+  g.fillStyle = 'rgba(20,50,70,.18)';
+  for (let x = 3; x < S; x += 32) g.fillRect(x, 0, 2, S);
+  const t = finish(c, { repeat: [1, 1] });
+  cache.set('curtain', t);
+  return t;
+}
+
 export function signTexture(lines, opts = {}) {
   const { w = 512, h = 128, bg = '#123a5e', fg = '#ffffff', accent = '#ffd166', border = true } = opts;
   const c = canvas(w, h);
@@ -295,12 +368,14 @@ export function skyTexture() {
   const c = canvas(16, 256);
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#1d4c7d');
-  gr.addColorStop(.28, '#3f7cad');
-  gr.addColorStop(.52, '#79aed4');
-  gr.addColorStop(.68, '#b6d6e8');
-  gr.addColorStop(.82, '#e2ecf0');
-  gr.addColorStop(1, '#f6e9d2');
+  gr.addColorStop(0, '#2a3d68');
+  gr.addColorStop(.18, '#4a5c8c');
+  gr.addColorStop(.36, '#8a7fa6');
+  gr.addColorStop(.52, '#c79a9a');
+  gr.addColorStop(.66, '#eaa77f');
+  gr.addColorStop(.80, '#f8c68d');
+  gr.addColorStop(.92, '#fde0b0');
+  gr.addColorStop(1, '#fbeecb');
   g.fillStyle = gr; g.fillRect(0, 0, 16, 256);
   const t = finish(c);
   cache.set('sky', t);

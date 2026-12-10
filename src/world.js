@@ -3,7 +3,7 @@
 // facing Green Plaza, a road through the middle with planting, two car parks just
 // inside the gate, the academic cluster in the north, big halls in the east and south.
 import * as THREE from '../vendor/three.module.min.js';
-import { groundTexture, farTexture, pitchTexture, courtTexture, GROUND, facadeTexture, signTexture, skyTexture } from './textures.js';
+import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture } from './textures.js';
 
 const UV_U = 4.0;    // one texture bay every 4 m
 const UV_V = 3.5;    // one floor every 3.5 m
@@ -50,7 +50,7 @@ export const PLAN = {
     { x: 130, z: 82, w: 18, d: 13, h: 7, style: 'villa', name: '' },
     { x: 116, z: 64, w: 16, d: 13, h: 7, style: 'villa', name: '' },
     // 4. engineering: big square courtyard building, top right
-    { x: 112, z: 148, w: 50, d: 44, h: 24, style: 'lab', name: 'كلية الهندسة' },
+    { x: 112, z: 148, w: 50, d: 44, h: 24, style: 'brick', name: 'كلية الهندسة' },
     // 5. the theoretical colleges: the row with the white domed roofs
     { x: -78, z: 104, w: 30, d: 26, h: 13, style: 'hall', name: 'كلية إدارة الأعمال', dome: true },
     { x: -44, z: 104, w: 30, d: 26, h: 13, style: 'hall', name: 'كلية الحقوق', dome: true },
@@ -262,6 +262,123 @@ export function buildCampus(scene) {
   const adminDome = new THREE.Mesh(new THREE.SphereGeometry(10, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
   adminDome.position.set(-10, 15.5, -224); adminDome.castShadow = true; scene.add(adminDome);
 
+  // ---------- main academic building: beige stone + blue glass curtain wall ----------
+  {
+    const mx = 118, mz = 196, mw = 46, md = 34, mh = 22;
+    B.tint = [1.0, 0.97, 0.90];
+    B.box(mx, mz, mw, md, mh, 'hall');
+    B.tint = [1, 1, 1];
+    B.box(mx, mz, mw + 2.6, md + 2.6, 1.7, 'plinth');
+    B.box(mx, mz, mw + 2.4, md + 2.4, 1.2, 'cornice', { y0: mh });
+    // full-height blue glass curtain wall facing the plaza
+    const curtainMat = new THREE.MeshLambertMaterial({ map: curtainTexture() });
+    const cw1 = new THREE.Mesh(new THREE.PlaneGeometry(md * 0.70, mh - 5.6), curtainMat);
+    cw1.position.set(mx - mw / 2 - 0.12, 2.6 + (mh - 5.6) / 2, mz);
+    cw1.rotation.y = -Math.PI / 2; scene.add(cw1);
+    const cw2 = new THREE.Mesh(new THREE.PlaneGeometry(mw * 0.52, mh - 5.6), curtainMat);
+    cw2.position.set(mx, 2.6 + (mh - 5.6) / 2, mz + md / 2 + 0.12); scene.add(cw2);
+    // entrance: steps, canopy on four piers
+    B.box(mx - mw / 2 - 3.2, mz, 6.6, 14, 0.55, 'plinth', { collide: false });
+    B.box(mx - mw / 2 - 4.4, mz, 8.8, 15, 0.75, 'cornice', { y0: 6.6, collide: false });
+    for (const sz of [-6.4, -2.2, 2.2, 6.4]) {
+      B.box(mx - mw / 2 - 7.4, mz + sz, 0.8, 0.8, 6.6, 'cornice', { collide: false });
+    }
+    const crest = new THREE.Mesh(new THREE.PlaneGeometry(17, 5.4),
+      new THREE.MeshBasicMaterial({ map: signTexture([
+        { text: 'PHAROS UNIVERSITY', y: 0.28, size: 40 },
+        { text: 'جامعة فاروس', y: 0.72, size: 50, color: '#ffd166' }], { bg: '#0d2740' }), side: THREE.DoubleSide }));
+    crest.position.set(mx - mw / 2 - 0.15, 13.2, mz); crest.rotation.y = -Math.PI / 2; scene.add(crest);
+    // roof antennas and dishes
+    const mastMat = new THREE.MeshLambertMaterial({ color: 0xb6c0c8 });
+    const dishMat = new THREE.MeshLambertMaterial({ color: 0xeef1f3, side: THREE.DoubleSide });
+    for (const [ax, az, ah] of [[-13, -9, 8], [4, 7, 11], [15, -3, 6.5]]) {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, ah, 5), mastMat);
+      mast.position.set(mx + ax, mh + 1.2 + ah / 2, mz + az); mast.castShadow = true; scene.add(mast);
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.2), dishMat);
+      dish.position.set(mx + ax, mh + 1.2 + ah, mz + az); dish.rotation.x = Math.PI; scene.add(dish);
+    }
+    landmarks.main = { x: mx - 30, z: mz };
+  }
+
+  // ---------- student club: slat cylinder fronting a low clubhouse ----------
+  {
+    const cx = 94, cz = 58, cw = 24, cd = 15, ch = 7.5;
+    B.tint = [1.0, 0.94, 0.86];
+    B.box(cx, cz, cw, cd, ch, 'villa');
+    B.tint = [1, 1, 1];
+    B.box(cx, cz, cw + 2.2, cd + 2.2, 1.4, 'plinth');
+    B.box(cx, cz, cw + 2.0, cd + 2.0, 0.9, 'cornice', { y0: ch });
+    B.tint = [0.66, 0.84, 0.96];
+    B.box(cx, cz + cd / 2 + 0.35, cw * 0.6, 0.8, 3.4, 'glass', { y0: 1.4, collide: false });
+    B.tint = [1, 1, 1];
+    // fascia lettering band
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(17, 1.9),
+      new THREE.MeshBasicMaterial({ map: signTexture([{ text: 'Student Club', y: 0.5, size: 62 }], { bg: '#1a5e8c', fg: '#ffffff' }), side: THREE.DoubleSide }));
+    fascia.position.set(cx, ch - 1.0, cz + cd / 2 + 0.55); scene.add(fascia);
+    // terrace under the slat cylinder
+    B.box(cx + 4, cz + 11, 22, 14, 0.35, 'plinth', { collide: false });
+    landmarks.club = { x: cx, z: cz + 12 };
+  }
+
+  // ---------- arcade of shops along the south side of the plaza ----------
+  {
+    const awnings = [0xb8352f, 0x2f6fb8, 0xd9a12b, 0x3f8f5e];
+    let i = 0;
+    for (let x = -66; x <= 66; x += 12) {
+      const w = 10, d = 9, h = 4.4;
+      B.tint = [1, 0.98, 0.93];
+      B.box(x, 143.5, w, d, h, 'shop');
+      B.tint = [1, 1, 1];
+      B.box(x, 143.5, w + 0.9, d + 0.9, 0.5, 'cornice', { y0: h, collide: false });
+      const aw = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 0.18, 2.6),
+        new THREE.MeshLambertMaterial({ color: awnings[i % awnings.length] }));
+      aw.position.set(x, 3.5, 148.4); aw.castShadow = true; scene.add(aw);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 2.2, 2.2),
+        new THREE.MeshLambertMaterial({ color: 0x2a4a5c }));
+      glass.position.set(x, 1.9, 148.06); scene.add(glass);
+      i++;
+    }
+    // colonnade in front of the shops
+    const cols = [];
+    for (let x = -72; x <= 72; x += 6) cols.push({ x, z: 152.5 });
+    const colGeo = new THREE.CylinderGeometry(0.42, 0.46, 4.6, 8); colGeo.translate(0, 2.3, 0);
+    instanced(scene, colGeo, new THREE.MeshLambertMaterial({ color: 0xe6dcc6 }), cols);
+    for (const c of cols) B.colliders.push({ x: c.x, z: c.z, w: 1.1, d: 1.1, h: 4.6 });
+    B.box(0, 152.5, 150, 4.2, 0.6, 'cornice', { y0: 4.6, collide: false });
+    B.box(0, 152.5, 152, 1.2, 0.45, 'cornice', { y0: 5.2, collide: false });
+  }
+
+  // ---------- ornate multi-globe lamps and stone planters round the plaza ----------
+  {
+    const spots = [];
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) spots.push({ x: Math.cos(a) * 22, z: 196 + Math.sin(a) * 22 });
+    for (let x = -56; x <= 56; x += 16) spots.push({ x, z: 158 });
+    const poleGeo = new THREE.CylinderGeometry(0.13, 0.2, 4.6, 6); poleGeo.translate(0, 2.3, 0);
+    instanced(scene, poleGeo, new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), spots);
+    const armGeo = new THREE.BoxGeometry(2.4, 0.12, 0.12); armGeo.translate(0, 4.3, 0);
+    instanced(scene, armGeo, new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), spots);
+    const globeGeo = new THREE.SphereGeometry(0.42, 8, 6);
+    const globes = [];
+    for (const s of spots) {
+      globes.push({ x: s.x, y: 4.95, z: s.z });
+      globes.push({ x: s.x - 1.15, y: 4.3, z: s.z });
+      globes.push({ x: s.x + 1.15, y: 4.3, z: s.z });
+      B.colliders.push({ x: s.x, z: s.z, w: 0.6, d: 0.6, h: 4.6 });
+    }
+    instanced(scene, globeGeo, new THREE.MeshBasicMaterial({ color: 0xffeec2 }), globes);
+
+    const planters = [];
+    for (let x = -60; x <= 60; x += 15) { planters.push({ x, z: 236 }); planters.push({ x, z: 176 }); }
+    planters.push({ x: 90, z: 186 }, { x: 90, z: 206 }, { x: 78, z: 196 });
+    for (let z = 168; z <= 226; z += 14) planters.push({ x: -14, z });
+    const planterGeo = new THREE.BoxGeometry(2.6, 0.95, 2.6); planterGeo.translate(0, 0.48, 0);
+    instanced(scene, planterGeo, new THREE.MeshLambertMaterial({ color: 0xc9c0ad }), planters);
+    const shrubGeo = new THREE.SphereGeometry(1.15, 7, 5);
+    const shrubs = planters.map((p) => ({ x: p.x, y: 1.35, z: p.z, sy: 0.8 }));
+    instanced(scene, shrubGeo, new THREE.MeshLambertMaterial({ color: 0x4f7f45 }), shrubs);
+    for (const p of planters) B.colliders.push({ x: p.x, z: p.z, w: 2.7, d: 2.7, h: 1 });
+  }
+
   // ---------- main gate (north, facing Green Plaza) ----------
   const gateZ = 250;
   B.box(-14, gateZ, 7, 8, 11, 'hall');
@@ -421,6 +538,43 @@ export function buildCampus(scene) {
   B.colliders.push({ x: 0, z: 196, w: 16, d: 16, h: 5 });
   landmarks.plaza = { x: 0, z: 196 };
 
+  // ---------- patterned plaza floor ----------
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(150, 96),
+    new THREE.MeshLambertMaterial({ map: plazaTexture() }));
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.set(0, 0.02, 196);
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  // ---------- coloured slat cylinder outside the student club ----------
+  const slatCols = [0xe8607a, 0x3f8fd0, 0xf0c33c, 0x2fb3a8, 0xe88a3c];
+  const slatGeo = new THREE.BoxGeometry(0.55, 7.2, 0.16);
+  const slatGroup = new THREE.Group();
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const m = new THREE.Mesh(slatGeo, new THREE.MeshLambertMaterial({ color: slatCols[i % slatCols.length] }));
+    m.position.set(Math.cos(a) * 2.3, 3.6, Math.sin(a) * 2.3);
+    m.rotation.y = -a;
+    m.castShadow = true;
+    slatGroup.add(m);
+  }
+  slatGroup.position.set(98, 0, 76);
+  scene.add(slatGroup);
+  B.colliders.push({ x: 98, z: 76, w: 5, d: 5, h: 7 });
+
+  // ---------- english signage on the engineering block ----------
+  const engSign = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.4),
+    new THREE.MeshBasicMaterial({
+      map: signTexture([
+        { text: 'FACULTY OF ENGINEERING', y: 0.28, size: 46, color: '#ffffff' },
+        { text: 'ARCHITECTURE - COMPUTER - ELECTRICAL - MECHANICAL', y: 0.62, size: 26, color: '#f2e9d8' },
+        { text: 'PETROCHEMICALS - CONSTRUCTION MANAGEMENT', y: 0.84, size: 26, color: '#f2e9d8' },
+      ], { bg: '#8d3a2c', accent: '#ffffff' }),
+      side: THREE.DoubleSide,
+    }));
+  engSign.position.set(112, 8.5, 126.5);
+  scene.add(engSign);
+
   // ---------- palms and trees along the road and the plots ----------
   const palms = [];
   const palmSpots = [];
@@ -529,7 +683,7 @@ export function buildCampus(scene) {
 
   const hedges = [];
   for (let x = -140; x <= 140; x += 3.2) { if (Math.abs(x) > 12) { hedges.push({ x, z: 230 }); hedges.push({ x, z: 162 }); } }
-  for (let z = 160; z <= 235; z += 3.2) { hedges.push({ x: -100, z }); hedges.push({ x: 100, z }); }
+  for (let z = 160; z <= 235; z += 3.2) { hedges.push({ x: -100, z }); if (z < 176 || z > 216) hedges.push({ x: 100, z }); }
   const hedgeGeo = new THREE.BoxGeometry(1.6, 1.1, 1.6); hedgeGeo.translate(0, 0.55, 0);
   instanced(scene, hedgeGeo, new THREE.MeshLambertMaterial({ color: 0x4d7a44 }), hedges);
 
@@ -560,15 +714,15 @@ export function buildCampus(scene) {
   B.colliders.push({ x: -14, z: 224, w: 6.4, d: 2.6, h: 3 });
 
   // ---------- sky & lights ----------
-  scene.background = new THREE.Color(0x9dc4e0);
+  scene.background = new THREE.Color(0xe8b98c);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 16, 12),
-    new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false, fog: false }));
+    new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false, fog: false, color: 0xfff0dc }));
   scene.add(sky);
-  scene.fog = new THREE.Fog(0xd3e2ee, 170, 520);
-  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x9c8f74, 0.6));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
-  const sun = new THREE.DirectionalLight(0xfff1d4, 2.05);
-  sun.position.set(60, 90, 40);
+  scene.fog = new THREE.Fog(0xe8d3b6, 170, 520);
+  scene.add(new THREE.HemisphereLight(0xffd9b8, 0x8a7350, 0.55));
+  scene.add(new THREE.AmbientLight(0xffe8d0, 0.1));
+  const sun = new THREE.DirectionalLight(0xffc48a, 2.35);
+  sun.position.set(95, 52, 60);
   sun.castShadow = true;
   const SH = 60;
   sun.shadow.camera.left = -SH; sun.shadow.camera.right = SH;
