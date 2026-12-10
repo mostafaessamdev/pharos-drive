@@ -41,6 +41,55 @@ export function facadeTexture(kind = 'lab') {
   };
   const s = schemes[kind] || schemes.lab;
 
+  // Ribbon-window facades: one long glazing band per floor, no single punched window.
+  // 'slab' is the pale grey-white block with light blue-green bands; 'brickwin' is the
+  // brick block with the same band plus the small diamond openings on the piers.
+  if (kind === 'slab' || kind === 'brickwin') {
+    const brick = kind === 'brickwin';
+    g.fillStyle = brick ? '#bf9375' : '#e9e8e2';
+    g.fillRect(0, 0, S, S);
+    if (brick) {
+      for (let y = 0; y < S; y += 7) {
+        for (let x = (y / 7) % 2 ? -11 : 0; x < S; x += 22) {
+          g.fillStyle = ((x / 22 | 0) + (y / 7 | 0)) % 2 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.06)';
+          g.fillRect(x, y, 20, 5);
+        }
+      }
+    } else {
+      g.fillStyle = 'rgba(255,255,255,.45)';
+      for (let y = 0; y < S; y += 14) g.fillRect(0, y, S, 1);
+    }
+    const gy = S * 0.30, gh = S * 0.34;
+    const gg = g.createLinearGradient(0, gy, 0, gy + gh);
+    gg.addColorStop(0, '#c3ded6');
+    gg.addColorStop(.45, '#95c2c3');
+    gg.addColorStop(1, '#6ba3ac');
+    g.fillStyle = gg; g.fillRect(0, gy, S, gh);
+    g.fillStyle = brick ? '#5f4b3c' : '#cdd2d2';
+    for (let x = 0; x < S; x += S / 8) g.fillRect(x, gy, 2, gh);
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    g.fillRect(0, gy, S, 2); g.fillRect(0, gy + gh - 2, S, 2);
+    g.fillStyle = 'rgba(255,255,255,.16)';
+    for (let i = 0; i < 4; i++) {
+      const x = 10 + i * 44;
+      g.beginPath(); g.moveTo(x, gy + gh); g.lineTo(x + 20, gy); g.lineTo(x + 32, gy); g.lineTo(x + 12, gy + gh); g.closePath(); g.fill();
+    }
+    g.fillStyle = brick ? '#a87d60' : '#dcdcd4'; g.fillRect(0, gy + gh, S, 7);
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, gy + gh + 7, S, 3);
+    if (brick) {
+      for (let i = 0; i < 7; i++) {
+        const dx = 14 + (i * 37) % (S - 28), dy = S * 0.76 + (i % 3) * 11;
+        g.save(); g.translate(dx, dy); g.rotate(Math.PI / 4);
+        g.fillStyle = '#3f5c66'; g.fillRect(-4.5, -4.5, 9, 9);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-4.5, -4.5, 9, 2);
+        g.restore();
+      }
+    }
+    const tb = finish(c, { repeat: [1, 1] });
+    cache.set(key, tb);
+    return tb;
+  }
+
   g.fillStyle = s.wall; g.fillRect(0, 0, S, S);
   const grad = g.createLinearGradient(0, 0, S, 0);
   grad.addColorStop(0, 'rgba(0,0,0,.10)');
@@ -298,6 +347,97 @@ export function plazaTexture() {
   return t;
 }
 
+// Plain large paving slabs for the central plaza: light grey-beige, wide joints,
+// flat and uniform. The scalloped cream-and-maroon pattern belongs only to the
+// Student Hub forecourt.
+export function plazaTileTexture() {
+  if (cache.has('plazatile')) return cache.get('plazatile');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#b0a798'; g.fillRect(0, 0, S, S);
+  const cell = S / 2, joint = 7;
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      const x0 = i * cell + joint / 2, y0 = j * cell + joint / 2, w = cell - joint, h = cell - joint;
+      g.fillStyle = (i + j) % 2 === 0 ? '#ded7c8' : '#d6cfbe';
+      g.fillRect(x0, y0, w, h);
+      for (let k = 0; k < 26; k++) {
+        g.fillStyle = `rgba(${196 + (k * 13) % 40},${190 + (k * 17) % 40},${172 + (k * 11) % 40},.10)`;
+        g.fillRect(x0 + ((k * 37) % w), y0 + ((k * 23) % h), 9, 6);
+      }
+      g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5;
+      g.strokeRect(x0 + 0.8, y0 + 0.8, w - 1.6, h - 1.6);
+    }
+  }
+  const t = finish(c, { repeat: [19, 20], aniso: 4 });
+  cache.set('plazatile', t);
+  return t;
+}
+
+// Fine cream-and-tan geometric lattice for the plaza by Health Sciences:
+// interlocking diamond/square tiles with darker joint lines.
+export function latticeTexture() {
+  if (cache.has('lattice')) return cache.get('lattice');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#e3d7bd'; g.fillRect(0, 0, S, S);
+  const n = 4, cell = S / n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const x = i * cell, y = j * cell;
+      g.fillStyle = (i + j) % 2 ? '#dfd2b4' : '#e8dcc2';
+      g.fillRect(x, y, cell, cell);
+      // inset diamond in each square
+      g.save(); g.translate(x + cell / 2, y + cell / 2); g.rotate(Math.PI / 4);
+      g.fillStyle = (i + j) % 2 ? '#cdbd9c' : '#d3c4a4';
+      g.fillRect(-cell * 0.29, -cell * 0.29, cell * 0.58, cell * 0.58);
+      g.fillStyle = '#efe6d0';
+      g.fillRect(-cell * 0.16, -cell * 0.16, cell * 0.32, cell * 0.32);
+      g.restore();
+    }
+  }
+  g.strokeStyle = 'rgba(122,104,78,.42)'; g.lineWidth = 2.2;
+  for (let i = 0; i <= S; i += cell) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke();
+  }
+  const t = finish(c, { repeat: [8, 6], aniso: 4 });
+  cache.set('lattice', t);
+  return t;
+}
+
+// Terracotta pitched roof tiles for the shop row canopy.
+export function roofTileTexture() {
+  if (cache.has('rooftile')) return cache.get('rooftile');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#8f3a22'; g.fillRect(0, 0, S, S);
+  const rows = 8, cols = 16, rh = S / rows, cw = S / cols;
+  const tones = ['#b8542f', '#ac4b29', '#c25c36', '#a2452a', '#b04f2c'];
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh;
+    for (let i = 0; i < cols; i++) {
+      const x = i * cw;
+      g.fillStyle = tones[(r * 3 + i) % tones.length];
+      g.beginPath();
+      g.moveTo(x + 0.5, y + rh - 1);
+      g.lineTo(x + 0.5, y + 5);
+      g.quadraticCurveTo(x + cw / 2, y - 1.5, x + cw - 0.5, y + 5);
+      g.lineTo(x + cw - 0.5, y + rh - 1);
+      g.closePath(); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + cw - 1.6, y + 4, 1.6, rh - 5);
+      g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(x + 0.5, y + 5, 1.6, rh - 6);
+    }
+    g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0, y + rh - 3, S, 3);
+  }
+  const t = finish(c, { repeat: [1, 1], aniso: 4 });
+  cache.set('rooftile', t);
+  return t;
+}
+
 // blue reflective curtain wall: vertical mullions, floor bands, sky streaks
 export function curtainTexture() {
   if (cache.has('curtain')) return cache.get('curtain');
@@ -396,14 +536,12 @@ export function skyTexture() {
   const c = canvas(16, 256);
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#2a3d68');
-  gr.addColorStop(.18, '#4a5c8c');
-  gr.addColorStop(.36, '#8a7fa6');
-  gr.addColorStop(.52, '#c79a9a');
-  gr.addColorStop(.66, '#eaa77f');
-  gr.addColorStop(.80, '#f8c68d');
-  gr.addColorStop(.92, '#fde0b0');
-  gr.addColorStop(1, '#fbeecb');
+  gr.addColorStop(0, '#1f5c9e');
+  gr.addColorStop(.28, '#3d82c0');
+  gr.addColorStop(.55, '#6ea8d6');
+  gr.addColorStop(.78, '#a8cbe4');
+  gr.addColorStop(.92, '#cfe2ee');
+  gr.addColorStop(1, '#e6eff4');
   g.fillStyle = gr; g.fillRect(0, 0, 16, 256);
   const t = finish(c);
   cache.set('sky', t);

@@ -24,7 +24,7 @@ let camYaw = Math.PI, camPitch = 0.34, camDist = 8.2;
 let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
 let cash = 0, wanted = 0, wantedUntil = 0, lastBump = 0;
-let traffic = null, crowd = null;
+let traffic = null, crowd = null, crowd2 = null;
 let beacon;
 let freeCam = null;
 
@@ -80,7 +80,15 @@ function build() {
 
   // moving city: traffic on the ring road, people on the pavements
   traffic = new Traffic(scene, makeLoop(world.roads.ring), 10, { lane: 3.6, speed: 12 });
-  crowd = new Crowd(scene, world.roads.pavements.map(makeLoop), 14);
+  crowd = new Crowd(scene, world.roads.pavements.map(makeLoop), 30);
+  // people crossing the plaza itself, in twos and threes, like the reference frames
+  const plazaLoops = [
+    makeLoop([{ x: -38, z: 236 }, { x: 34, z: 236 }, { x: 34, z: 168 }, { x: -38, z: 168 }]),
+    makeLoop([{ x: -44, z: 210 }, { x: 40, z: 210 }, { x: 40, z: 186 }, { x: -44, z: 186 }]),
+    makeLoop([{ x: -30, z: 160 }, { x: 28, z: 160 }, { x: 28, z: 232 }, { x: -30, z: 232 }]),
+    makeLoop([{ x: -46, z: 226 }, { x: 44, z: 176 }, { x: 44, z: 172 }, { x: -46, z: 222 }]),
+  ];
+  crowd2 = new Crowd(scene, plazaLoops, 34);
   initMap();
 
   // objective beacon
@@ -564,6 +572,7 @@ function tick() {
   // moving city
   if (traffic) traffic.update(dt, player.pos);
   if (crowd) crowd.update(dt);
+  if (crowd2) crowd2.update(dt);
   updateWanted(dt);
 
   // objectives
@@ -594,12 +603,22 @@ function tick() {
 
   if (world.sun) {
     const cx = player.pos.x, cz = player.pos.z;
-    world.sun.position.set(cx + 55, 95, cz + 38);
+    world.sun.position.set(cx + 70, 150, cz + 60);
     world.sun.target.position.set(cx, 0, cz);
     world.sun.target.updateMatrixWorld();
   }
   if (freeCam) { camera.position.set(freeCam[0], freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], freeCam[4], freeCam[5]); }
   else updateCamera(dt);
+  // flat sign boards must never fill the frame: hide the ones the camera is inside
+  if (world && world.signs) {
+    for (const sg of world.signs) {
+      const ddx = sg.position.x - camera.position.x, ddy = sg.position.y - camera.position.y, ddz = sg.position.z - camera.position.z;
+      const d = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+      const a = Math.min(1, Math.max(0, (d - 7) / 9));   // fade out instead of popping
+      if (a >= 0.999) { if (sg.material.transparent) { sg.material.transparent = false; sg.material.opacity = 1; } sg.visible = true; }
+      else { sg.material.transparent = true; sg.material.opacity = a; sg.visible = a > 0.02; }
+    }
+  }
   updateHUD();
   drawMap(dt);
   renderer.render(scene, camera);
@@ -664,5 +683,6 @@ window.__game = {
   camDebug: () => ({ yaw: camYaw, pitch: camPitch, dist: camDist, focus: camFocus.toArray().map(v=>+v.toFixed(2)), cam: camera.position.toArray().map(v=>+v.toFixed(2)), state }),
   traffic: () => (traffic ? traffic.positions : []),
   crowd: () => (crowd ? crowd.positions : []),
+  crowd2: () => (crowd2 ? crowd2.positions : []),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cars: cars.length, items: items.length }),
 };
