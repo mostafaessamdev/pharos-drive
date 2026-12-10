@@ -408,6 +408,38 @@ export function latticeTexture() {
   return t;
 }
 
+// The central plaza is the same fine diamond lattice as the Health Sciences plaza,
+// in cream and tan tones.
+export function plazaLatticeTexture() {
+  if (cache.has('plazalattice')) return cache.get('plazalattice');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#e0d2b4'; g.fillRect(0, 0, S, S);
+  const n = 4, cell = S / n;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const x = i * cell, y = j * cell;
+      g.fillStyle = (i + j) % 2 ? '#e8dcc2' : '#dccfb0';
+      g.fillRect(x, y, cell, cell);
+      g.save(); g.translate(x + cell / 2, y + cell / 2); g.rotate(Math.PI / 4);
+      g.fillStyle = (i + j) % 2 ? '#d5c6a4' : '#cdbc98';
+      g.fillRect(-cell * 0.3, -cell * 0.3, cell * 0.6, cell * 0.6);
+      g.fillStyle = '#f0e7d2';
+      g.fillRect(-cell * 0.17, -cell * 0.17, cell * 0.34, cell * 0.34);
+      g.restore();
+    }
+  }
+  g.strokeStyle = 'rgba(130,112,84,.36)'; g.lineWidth = 2;
+  for (let i = 0; i <= S; i += cell) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke();
+  }
+  const t = finish(c, { repeat: [22, 24], aniso: 4 });
+  cache.set('plazalattice', t);
+  return t;
+}
+
 // Terracotta pitched roof tiles for the shop row canopy.
 export function roofTileTexture() {
   if (cache.has('rooftile')) return cache.get('rooftile');

@@ -3,7 +3,7 @@
 // facing Green Plaza, a road through the middle with planting, two car parks just
 // inside the gate, the academic cluster in the north, big halls in the east and south.
 import * as THREE from '../vendor/three.module.min.js';
-import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, plazaTileTexture, roofTileTexture, latticeTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture, crestTexture } from './textures.js';
+import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, plazaTileTexture, plazaLatticeTexture, roofTileTexture, latticeTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture, crestTexture } from './textures.js';
 
 const UV_U = 4.0;    // one texture bay every 4 m
 const UV_V = 3.5;    // one floor every 3.5 m
@@ -379,67 +379,49 @@ export function buildCampus(scene) {
   }
 
   // ---------- shop row along the south side of the plaza ----------
+  // Single-storey open colonnade, recessed dark-glass shopfronts, blue signage band,
+  // cream stucco, and a row of separate pyramid-hip terracotta roofs with cream caps.
   {
-    const zShop = 143.5, w = 10, d = 9, h = 4.4;
-    let i = 0;
-    for (let x = -54; x <= 54; x += 12) {
-      B.tint = [1, 0.98, 0.93];
-      B.box(x, zShop, w, d, h, 'shop');
+    const zShop = 143.5, bay = 12, halfD = 4.5, hWall = 4.3;
+    const tileMat = new THREE.MeshLambertMaterial({ map: roofTileTexture(), side: THREE.DoubleSide });
+    const creamMat = new THREE.MeshLambertMaterial({ color: 0xefe6d2 });
+    const glassDark = new THREE.MeshPhongMaterial({ color: 0x1d2c33, shininess: 90, specular: 0x9fc4d8 });
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x1c4f80 });
+    const capMat = new THREE.MeshLambertMaterial({ color: 0xf2ead8 });
+
+    for (let x = -54; x <= 54; x += bay) {
+      // cream stucco shop box, recessed behind the colonnade line
+      B.tint = [1.0, 0.97, 0.9];
+      B.box(x, zShop, bay - 1.6, 9, hWall, 'cornice');
       B.tint = [1, 1, 1];
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 2.2, 2.4),
-        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffc98a : 0xffdba8 }));
-      glass.position.set(x, 2.0, zShop + d / 2 + 0.06); scene.add(glass);
-      const counter = new THREE.Mesh(new THREE.BoxGeometry(w - 2.6, 0.9, 0.5),
-        new THREE.MeshLambertMaterial({ color: 0x6b4a35 }));
-      counter.position.set(x, 0.45, zShop + d / 2 + 0.5); scene.add(counter);
-      i++;
+      // dark glazed shopfront with a faint warm interior strip
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(bay - 4.4, 2.5), glassDark);
+      glass.position.set(x, 1.95, zShop + 4.56); scene.add(glass);
+      const warm = new THREE.Mesh(new THREE.PlaneGeometry(bay - 5.6, 0.42),
+        new THREE.MeshBasicMaterial({ color: 0xffc98a }));
+      warm.position.set(x, 1.35, zShop + 4.57); scene.add(warm);
+      // blue signage band running above the shopfronts
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(bay - 0.6, 0.85), blueMat);
+      band.position.set(x, 3.55, zShop + 4.58); scene.add(band);
+      // hip roof over this bay: a four-sided pyramid with a cream cap at the peak
+      const hip = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 4, 1), tileMat);
+      hip.rotation.y = Math.PI / 4;
+      hip.scale.set((bay + 0.6) / 0.707, 2.3, (halfD * 2 + 1.6) / 0.707);
+      hip.position.set(x, hWall + 1.15, zShop);
+      hip.castShadow = true; hip.receiveShadow = true; scene.add(hip);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 1.5), capMat);
+      cap.position.set(x, hWall + 2.35, zShop); cap.castShadow = true; scene.add(cap);
+      // white fascia line under the eaves
+      B.box(x, zShop + 4.7, bay - 0.4, 0.35, 0.3, 'cornice', { y0: hWall - 0.3, collide: false });
     }
-    // pale pilasters on the shop divisions
-    const pil = [];
-    for (let x = -60; x <= 60; x += 12) pil.push({ x, z: zShop + d / 2 + 0.1 });
-    const pilGeo = new THREE.BoxGeometry(0.75, 4.95, 0.75); pilGeo.translate(0, 2.47, 0);
-    instanced(scene, pilGeo, new THREE.MeshLambertMaterial({ color: 0xefe7d6 }), pil);
-
-    // continuous pitched terracotta roof: ridge along the row, eaves over the shopfronts
-    const zFront = zShop + d / 2 + 1.3, zBack = zShop - d / 2 - 1.1;
-    const yEave = 4.6, yRidge = 7.8, x0 = -61, x1 = 61, zMid = (zFront + zBack) / 2;
-    const slopeLen = Math.hypot(zFront - zMid, yRidge - yEave);
-    const pos = [], uv = [];
-    const tri = (a, b, c, ua, ub, uc) => {
-      pos.push(...a, ...b, ...c); uv.push(...ua, ...ub, ...uc);
-    };
-    const uW = (x1 - x0) / 3.1, uL = slopeLen / 3.1;
-    tri([x0, yEave, zFront], [x1, yEave, zFront], [x1, yRidge, zMid], [0, 0], [uW, 0], [uW, uL]);
-    tri([x0, yEave, zFront], [x1, yRidge, zMid], [x0, yRidge, zMid], [0, 0], [uW, uL], [0, uL]);
-    tri([x1, yEave, zBack], [x0, yEave, zBack], [x0, yRidge, zMid], [0, 0], [uW, 0], [uW, uL]);
-    tri([x1, yEave, zBack], [x0, yRidge, zMid], [x1, yRidge, zMid], [0, 0], [uW, uL], [0, uL]);
-    const roofGeo = new THREE.BufferGeometry();
-    roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    roofGeo.computeVertexNormals();
-    const roof = new THREE.Mesh(roofGeo, new THREE.MeshLambertMaterial({ map: roofTileTexture(), side: THREE.DoubleSide }));
-    roof.castShadow = true; roof.receiveShadow = true; scene.add(roof);
-    // white fascia along the front eave, soffit under it, ridge cap
-    B.box(0, zFront + 0.08, x1 - x0, 0.34, 0.62, 'cornice', { y0: yEave - 0.62, collide: false });
-    B.box(0, zFront - 0.55, x1 - x0, 1.1, 0.16, 'cornice', { y0: yEave - 0.16, collide: false });
-    B.box(0, zMid, x1 - x0, 0.5, 0.22, 'cornice', { y0: yRidge - 0.08, collide: false });
-    // close the gable ends
-    const gable = new THREE.Shape();
-    gable.moveTo(zBack, yEave); gable.lineTo(zFront, yEave); gable.lineTo(zMid, yRidge); gable.closePath();
-    const gableGeo = new THREE.ShapeGeometry(gable);
-    for (const gx of [x0 + 0.04, x1 - 0.04]) {
-      const gm = new THREE.Mesh(gableGeo, new THREE.MeshLambertMaterial({ color: 0xefe7d6, side: THREE.DoubleSide }));
-      gm.position.x = gx; gm.rotation.y = -Math.PI / 2; scene.add(gm);
-    }
-
-    // colonnade in front of the shops
+    // square columns along the colonnade
     const cols = [];
-    for (let x = -58; x <= 58; x += 5.8) cols.push({ x, z: 152.5 });
-    const colGeo = new THREE.CylinderGeometry(0.42, 0.46, 4.6, 8); colGeo.translate(0, 2.3, 0);
-    instanced(scene, colGeo, new THREE.MeshLambertMaterial({ color: 0xe6dcc6 }), cols);
-    for (const c of cols) B.colliders.push({ x: c.x, z: c.z, w: 1.1, d: 1.1, h: 4.6 });
-    B.box(0, 152.5, 124, 2.6, 0.45, 'cornice', { y0: 4.45, collide: false });
-    B.box(0, 152.5, 126, 1.0, 0.4, 'cornice', { y0: 4.9, collide: false });
+    for (let x = -60; x <= 60; x += 6) cols.push({ x, z: 150.6 });
+    const colGeo = new THREE.BoxGeometry(0.85, 4.3, 0.85); colGeo.translate(0, 2.15, 0);
+    instanced(scene, colGeo, creamMat, cols);
+    for (const c of cols) B.colliders.push({ x: c.x, z: c.z, w: 1.0, d: 1.0, h: 4.3 });
+    // flat soffit over the colonnade
+    B.box(0, 150.6, 124, 6.4, 0.35, 'cornice', { y0: 4.15, collide: false });
   }
 
   // ---------- ornate multi-globe lamps and stone planters round the plaza ----------
@@ -678,9 +660,9 @@ export function buildCampus(scene) {
   B.colliders.push({ x: 0, z: 196, w: 16, d: 16, h: 5 });
   landmarks.plaza = { x: 0, z: 196 };
 
-  // ---------- plain large paving slabs across the central plaza ----------
+  // ---------- cream-and-tan lattice paving across the central plaza ----------
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(92, 96),
-    new THREE.MeshLambertMaterial({ map: plazaTileTexture() }));
+    new THREE.MeshLambertMaterial({ map: plazaLatticeTexture() }));
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set(0, 0.02, 196);
   plaza.receiveShadow = true;
