@@ -22,6 +22,7 @@ let player, cars = [], items = [], world;
 let state = 'loading';              // loading | menu | playing
 let activeCar = null;
 const MIN_CAM_DIST = 3.4;
+let camHold = 6;
 let camYaw = 3.05, camPitch = 0.06, camDist = 8.2;
 let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
@@ -123,6 +124,8 @@ function build() {
   beacon.userData.ring = ring;
   scene.add(beacon);
   setBar(100);
+  // Place the camera before the first frame: no fly-in from the world origin.
+  snapCamera();
 }
 
 // ---------------------------------------------------------------- missions
@@ -714,7 +717,8 @@ function updateCamera(dt) {
     target.copy(player.pos).add(new THREE.Vector3(0, 1.5 + player.y, 0));
   }
   if (!camFocus.lengthSq()) camFocus.copy(target);
-  camFocus.lerp(target, 1 - Math.exp(-dt * 14));
+  if (camHold > 0) { camHold--; camFocus.copy(target); }
+  else camFocus.lerp(target, 1 - Math.exp(-dt * 14));
 
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
   _dir.set(Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
@@ -737,7 +741,8 @@ function updateCamera(dt) {
     }
     _want.lerpVectors(camFocus, _want, shrink);
   }
-  camera.position.lerp(_want, 1 - Math.exp(-dt * 10));
+  if (camHold > 0) camera.position.copy(_want);
+  else camera.position.lerp(_want, 1 - Math.exp(-dt * 10));
   camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
 
   const fov = activeCar ? 64 + Math.min(11, Math.abs(activeCar.speed) * 0.42) : 64;
@@ -900,6 +905,7 @@ function snapCamera() {
   const f = activeCar ? activeCar.pos : player.pos;
   const h = activeCar ? 2.35 : 1.5 + player.y;
   camFocus.set(f.x, h, f.z);
+  camHold = 6;
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
   const d = Math.max(MIN_CAM_DIST, camDist);
   camera.position.set(
@@ -995,6 +1001,7 @@ function tick() {
 
 function startGame() {
   state = 'playing';
+  snapCamera();
   start.classList.add('hidden');
   loading.classList.add('hidden');
   renderMission();

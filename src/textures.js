@@ -30,7 +30,7 @@ function photoTexture(key, repeat) {
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
   c.getContext('2d').drawImage(img, 0, 0);
-  return finish(c, { repeat, aniso: 8 });
+  return finish(c, { repeat, aniso: 16 });
 }
 
 
@@ -209,6 +209,21 @@ export function groundTexture(plan = {}) {
   rect(0, -282, 420, 26, '#3a3d44');
   rect(-192, 0, 26, 560, '#3a3d44');
   rect(192, 0, 26, 560, '#3a3d44');
+  // photographic asphalt over the ring road, one photo tile per 8 m
+  if (PHOTO.asphalt) {
+    const pat = g.createPattern(PHOTO.asphalt, 'repeat');
+    if (pat && pat.setTransform) {
+      const k = (8 * sx) / PHOTO.asphalt.width;
+      try { pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); } catch (e) { /* older browsers: leave unscaled */ }
+      g.save();
+      g.globalAlpha = 0.9;
+      g.fillStyle = pat;
+      for (const [rx, rz, rw, rd] of [[0, 278, 420, 26], [0, -282, 420, 26], [-192, 0, 26, 560], [192, 0, 26, 560]]) {
+        g.fillRect(X(rx - rw / 2), Z(rz - rd / 2), rw * sx, rd * sz);
+      }
+      g.restore();
+    }
+  }
   g.strokeStyle = 'rgba(240,240,220,.55)'; g.lineWidth = Math.max(1.5, 2.4 * sx);
   g.setLineDash([22, 20]);
   for (const z of [278, -282]) { g.beginPath(); g.moveTo(X(-210), Z(z)); g.lineTo(X(210), Z(z)); g.stroke(); }
