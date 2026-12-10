@@ -46,6 +46,8 @@ function initRenderer() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.domElement.id = 'view';
   app.insertBefore(renderer.domElement, app.firstChild);
   scene = new THREE.Scene();
@@ -603,7 +605,7 @@ function tick() {
 
   if (world.sun) {
     const cx = player.pos.x, cz = player.pos.z;
-    world.sun.position.set(cx + 70, 150, cz + 60);
+    world.sun.position.set(cx + 60, 104, cz + 52);
     world.sun.target.position.set(cx, 0, cz);
     world.sun.target.updateMatrixWorld();
   }

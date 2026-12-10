@@ -408,6 +408,36 @@ export function latticeTexture() {
   return t;
 }
 
+// A tiny cube map of the sky for glass reflections: gradient sides, ground below.
+export function skyCubeTexture() {
+  if (cache.has('skycube')) return cache.get('skycube');
+  const S = 64;
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const c = canvas(S, S);
+    const g = c.getContext('2d');
+    if (f === 2) { g.fillStyle = '#8a9a92'; g.fillRect(0, 0, S, S); }
+    else if (f === 3) { g.fillStyle = '#a2967c'; g.fillRect(0, 0, S, S); }
+    else {
+      const gr = g.createLinearGradient(0, 0, 0, S);
+      gr.addColorStop(0, '#2f74b4');
+      gr.addColorStop(.45, '#6fa6d4');
+      gr.addColorStop(.75, '#c2dcee');
+      gr.addColorStop(.92, '#e9e2cd');
+      gr.addColorStop(1, '#cfc4a8');
+      g.fillStyle = gr; g.fillRect(0, 0, S, S);
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      for (let i = 0; i < 4; i++) g.fillRect((i * 23) % S, 18 + ((i * 13) % 26), 20, 5);
+    }
+    faces.push(c);
+  }
+  const t = new THREE.CubeTexture(faces);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  cache.set('skycube', t);
+  return t;
+}
+
 // The central plaza is the same fine diamond lattice as the Health Sciences plaza,
 // in cream and tan tones.
 export function plazaLatticeTexture() {
