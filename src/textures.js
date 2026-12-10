@@ -331,6 +331,34 @@ export function curtainTexture() {
   return t;
 }
 
+// round PHAROS emblem: white stone surround, navy field, gold lighthouse mark
+export function crestTexture() {
+  if (cache.has('crest')) return cache.get('crest');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, S, S);
+  g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#c9c0ad'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 122, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#0d2740'; g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#e0b34a'; g.lineWidth = 5; g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2); g.stroke();
+  // lighthouse: tapered tower with a beam
+  g.fillStyle = '#f3e7c8';
+  g.beginPath(); g.moveTo(112, 176); g.lineTo(120, 96); g.lineTo(136, 96); g.lineTo(144, 176); g.closePath(); g.fill();
+  g.fillStyle = '#e0b34a';
+  g.beginPath(); g.moveTo(108, 176); g.lineTo(148, 176); g.lineTo(148, 186); g.lineTo(108, 186); g.closePath(); g.fill();
+  g.fillRect(116, 76, 24, 20);
+  g.beginPath(); g.moveTo(112, 76); g.lineTo(128, 60); g.lineTo(144, 76); g.closePath(); g.fill();
+  g.strokeStyle = '#ffe9b0'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(140, 84); g.lineTo(168, 74); g.stroke();
+  g.beginPath(); g.moveTo(116, 84); g.lineTo(88, 74); g.stroke();
+  g.fillStyle = '#ffe9b0'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center';
+  g.fillText('PHAROS', 128, 208);
+  const t = finish(c, { repeat: [1, 1] });
+  cache.set('crest', t);
+  return t;
+}
+
 export function signTexture(lines, opts = {}) {
   const { w = 512, h = 128, bg = '#123a5e', fg = '#ffffff', accent = '#ffd166', border = true } = opts;
   const c = canvas(w, h);

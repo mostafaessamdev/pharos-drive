@@ -3,7 +3,7 @@
 // facing Green Plaza, a road through the middle with planting, two car parks just
 // inside the gate, the academic cluster in the north, big halls in the east and south.
 import * as THREE from '../vendor/three.module.min.js';
-import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture } from './textures.js';
+import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture, crestTexture } from './textures.js';
 
 const UV_U = 4.0;    // one texture bay every 4 m
 const UV_V = 3.5;    // one floor every 3.5 m
@@ -30,8 +30,8 @@ export const CAMPUS = {
     [[106, -60], [120, -74], [124, -92]],
   ],
   parking: [
-    { x: -56, z: 214, w: 72, d: 44 },
-    { x: 62, z: 212, w: 56, d: 44 },
+    { x: -68, z: 214, w: 52, d: 44 },
+    { x: 72, z: 212, w: 52, d: 44 },
   ],
   yards: [
     { x: 40, z: -120, w: 90, d: 150 },
@@ -46,7 +46,7 @@ export const PLAN = {
     // 2. health sciences and media: the long block east of the central road
     { x: 112, z: 14, w: 56, d: 26, h: 20, style: 'lab', name: 'كلية علوم صحية والإعلام' },
     // 3. student hub: cafes and restaurants round an open courtyard
-    { x: 104, z: 84, w: 20, d: 15, h: 8, style: 'villa', name: 'ستيودنت هَب' },
+    { x: 126, z: 92, w: 20, d: 15, h: 8, style: 'villa', name: 'ستيودنت هَب' },
     { x: 130, z: 82, w: 18, d: 13, h: 7, style: 'villa', name: '' },
     { x: 116, z: 64, w: 16, d: 13, h: 7, style: 'villa', name: '' },
     // 4. engineering: big square courtyard building, top right
@@ -272,7 +272,7 @@ export function buildCampus(scene) {
     B.box(mx, mz, mw + 2.4, md + 2.4, 1.2, 'cornice', { y0: mh });
     // full-height blue glass curtain wall facing the plaza
     const curtainMat = new THREE.MeshLambertMaterial({ map: curtainTexture() });
-    const cw1 = new THREE.Mesh(new THREE.PlaneGeometry(md * 0.70, mh - 5.6), curtainMat);
+    const cw1 = new THREE.Mesh(new THREE.PlaneGeometry(md * 0.50, mh - 5.6), curtainMat);
     cw1.position.set(mx - mw / 2 - 0.12, 2.6 + (mh - 5.6) / 2, mz);
     cw1.rotation.y = -Math.PI / 2; scene.add(cw1);
     const cw2 = new THREE.Mesh(new THREE.PlaneGeometry(mw * 0.52, mh - 5.6), curtainMat);
@@ -283,11 +283,15 @@ export function buildCampus(scene) {
     for (const sz of [-6.4, -2.2, 2.2, 6.4]) {
       B.box(mx - mw / 2 - 7.4, mz + sz, 0.8, 0.8, 6.6, 'cornice', { collide: false });
     }
-    const crest = new THREE.Mesh(new THREE.PlaneGeometry(17, 5.4),
-      new THREE.MeshBasicMaterial({ map: signTexture([
-        { text: 'PHAROS UNIVERSITY', y: 0.28, size: 40 },
-        { text: 'جامعة فاروس', y: 0.72, size: 50, color: '#ffd166' }], { bg: '#0d2740' }), side: THREE.DoubleSide }));
-    crest.position.set(mx - mw / 2 - 0.15, 13.2, mz); crest.rotation.y = -Math.PI / 2; scene.add(crest);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.7, 24),
+      new THREE.MeshLambertMaterial({ color: 0xece6d8 }));
+    disc.position.set(mx - mw / 2 - 0.08, 11.2, mz + 12.4); disc.rotation.y = -Math.PI / 2; scene.add(disc);
+    const crest = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24),
+      new THREE.MeshLambertMaterial({ map: crestTexture() }));
+    crest.position.set(mx - mw / 2 - 0.16, 11.2, mz + 12.4); crest.rotation.y = -Math.PI / 2; scene.add(crest);
+    const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.1),
+      new THREE.MeshBasicMaterial({ map: signTexture([{ text: 'جامعة فاروس', y: 0.5, size: 58, color: '#ffd166' }], { bg: '#0d2740' }), side: THREE.DoubleSide }));
+    nameplate.position.set(mx - mw / 2 - 0.14, 8.2, mz + 12.4); nameplate.rotation.y = -Math.PI / 2; scene.add(nameplate);
     // roof antennas and dishes
     const mastMat = new THREE.MeshLambertMaterial({ color: 0xb6c0c8 });
     const dishMat = new THREE.MeshLambertMaterial({ color: 0xeef1f3, side: THREE.DoubleSide });
@@ -303,13 +307,15 @@ export function buildCampus(scene) {
   // ---------- student club: slat cylinder fronting a low clubhouse ----------
   {
     const cx = 94, cz = 58, cw = 24, cd = 15, ch = 7.5;
-    B.tint = [1.0, 0.94, 0.86];
-    B.box(cx, cz, cw, cd, ch, 'villa');
+    B.tint = [1.0, 0.94, 0.88];
+    B.box(cx, cz, cw, cd, ch, 'brick');
     B.tint = [1, 1, 1];
     B.box(cx, cz, cw + 2.2, cd + 2.2, 1.4, 'plinth');
     B.box(cx, cz, cw + 2.0, cd + 2.0, 0.9, 'cornice', { y0: ch });
-    B.tint = [0.66, 0.84, 0.96];
-    B.box(cx, cz + cd / 2 + 0.35, cw * 0.6, 0.8, 3.4, 'glass', { y0: 1.4, collide: false });
+    B.tint = [0.72, 0.88, 1.0];
+    B.box(cx, cz + cd / 2 + 0.35, cw * 0.74, 0.8, 3.9, 'glass', { y0: 1.2, collide: false });
+    B.box(cx, cz + cd / 2 + 2.2, cw * 0.82, 3.4, 0.35, 'cornice', { y0: 5.3, collide: false });
+    for (const sx of [-1, 1]) B.box(cx + sx * cw * 0.38, cz + cd / 2 + 3.6, 0.45, 0.45, 5.3, 'cornice', { collide: false });
     B.tint = [1, 1, 1];
     // fascia lettering band
     const fascia = new THREE.Mesh(new THREE.PlaneGeometry(17, 1.9),
@@ -324,7 +330,7 @@ export function buildCampus(scene) {
   {
     const awnings = [0xb8352f, 0x2f6fb8, 0xd9a12b, 0x3f8f5e];
     let i = 0;
-    for (let x = -66; x <= 66; x += 12) {
+    for (let x = -54; x <= 54; x += 12) {
       const w = 10, d = 9, h = 4.4;
       B.tint = [1, 0.98, 0.93];
       B.box(x, 143.5, w, d, h, 'shop');
@@ -333,19 +339,22 @@ export function buildCampus(scene) {
       const aw = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 0.18, 2.6),
         new THREE.MeshLambertMaterial({ color: awnings[i % awnings.length] }));
       aw.position.set(x, 3.5, 148.4); aw.castShadow = true; scene.add(aw);
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 2.2, 2.2),
-        new THREE.MeshLambertMaterial({ color: 0x2a4a5c }));
-      glass.position.set(x, 1.9, 148.06); scene.add(glass);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 2.2, 2.4),
+        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffc98a : 0xffdba8 }));
+      glass.position.set(x, 2.0, 148.06); scene.add(glass);
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(w - 2.6, 0.9, 0.5),
+        new THREE.MeshLambertMaterial({ color: 0x6b4a35 }));
+      counter.position.set(x, 0.45, 148.5); scene.add(counter);
       i++;
     }
     // colonnade in front of the shops
     const cols = [];
-    for (let x = -72; x <= 72; x += 6) cols.push({ x, z: 152.5 });
+    for (let x = -58; x <= 58; x += 5.8) cols.push({ x, z: 152.5 });
     const colGeo = new THREE.CylinderGeometry(0.42, 0.46, 4.6, 8); colGeo.translate(0, 2.3, 0);
     instanced(scene, colGeo, new THREE.MeshLambertMaterial({ color: 0xe6dcc6 }), cols);
     for (const c of cols) B.colliders.push({ x: c.x, z: c.z, w: 1.1, d: 1.1, h: 4.6 });
-    B.box(0, 152.5, 150, 4.2, 0.6, 'cornice', { y0: 4.6, collide: false });
-    B.box(0, 152.5, 152, 1.2, 0.45, 'cornice', { y0: 5.2, collide: false });
+    B.box(0, 152.5, 124, 4.2, 0.6, 'cornice', { y0: 4.6, collide: false });
+    B.box(0, 152.5, 126, 1.2, 0.45, 'cornice', { y0: 5.2, collide: false });
   }
 
   // ---------- ornate multi-globe lamps and stone planters round the plaza ----------
@@ -353,17 +362,17 @@ export function buildCampus(scene) {
     const spots = [];
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) spots.push({ x: Math.cos(a) * 22, z: 196 + Math.sin(a) * 22 });
     for (let x = -56; x <= 56; x += 16) spots.push({ x, z: 158 });
-    const poleGeo = new THREE.CylinderGeometry(0.13, 0.2, 4.6, 6); poleGeo.translate(0, 2.3, 0);
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.17, 5.6, 6); poleGeo.translate(0, 2.8, 0);
     instanced(scene, poleGeo, new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), spots);
-    const armGeo = new THREE.BoxGeometry(2.4, 0.12, 0.12); armGeo.translate(0, 4.3, 0);
+    const armGeo = new THREE.BoxGeometry(1.7, 0.1, 0.1); armGeo.translate(0, 5.25, 0);
     instanced(scene, armGeo, new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), spots);
-    const globeGeo = new THREE.SphereGeometry(0.42, 8, 6);
+    const globeGeo = new THREE.SphereGeometry(0.2, 8, 6);
     const globes = [];
     for (const s of spots) {
-      globes.push({ x: s.x, y: 4.95, z: s.z });
-      globes.push({ x: s.x - 1.15, y: 4.3, z: s.z });
-      globes.push({ x: s.x + 1.15, y: 4.3, z: s.z });
-      B.colliders.push({ x: s.x, z: s.z, w: 0.6, d: 0.6, h: 4.6 });
+      globes.push({ x: s.x, y: 5.72, z: s.z });
+      globes.push({ x: s.x - 0.85, y: 5.25, z: s.z });
+      globes.push({ x: s.x + 0.85, y: 5.25, z: s.z });
+      B.colliders.push({ x: s.x, z: s.z, w: 0.5, d: 0.5, h: 5.6 });
     }
     instanced(scene, globeGeo, new THREE.MeshBasicMaterial({ color: 0xffeec2 }), globes);
 
@@ -377,6 +386,52 @@ export function buildCampus(scene) {
     const shrubs = planters.map((p) => ({ x: p.x, y: 1.35, z: p.z, sy: 0.8 }));
     instanced(scene, shrubGeo, new THREE.MeshLambertMaterial({ color: 0x4f7f45 }), shrubs);
     for (const p of planters) B.colliders.push({ x: p.x, z: p.z, w: 2.7, d: 2.7, h: 1 });
+
+    // stone benches in rows across the plaza
+    const stoneBenches = [];
+    for (let x = -40; x <= 40; x += 16) { stoneBenches.push({ x, z: 186 }); stoneBenches.push({ x, z: 202 }); }
+    const sbGeo = new THREE.BoxGeometry(3.0, 0.5, 0.85); sbGeo.translate(0, 0.42, 0);
+    instanced(scene, sbGeo, new THREE.MeshLambertMaterial({ color: 0xd6cdba }), stoneBenches);
+    for (const b of stoneBenches) B.colliders.push({ x: b.x, z: b.z, w: 3.0, d: 0.9, h: 0.9 });
+
+    // cafe tables with chairs and seated students in front of the arcade
+    const tables = [];
+    for (let x = -50; x <= 50; x += 10.4) tables.push({ x, z: 163 });
+    const topGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.09, 10); topGeo.translate(0, 0.74, 0);
+    instanced(scene, topGeo, new THREE.MeshLambertMaterial({ color: 0xe8e2d4 }), tables);
+    const legGeo = new THREE.CylinderGeometry(0.07, 0.1, 0.72, 6); legGeo.translate(0, 0.36, 0);
+    instanced(scene, legGeo, new THREE.MeshLambertMaterial({ color: 0x4a4f55 }), tables);
+    const chairs = [], sitters = [], heads = [];
+    const shirt = [0x3f6f9e, 0xa8503f, 0x4f7f45, 0x8a6fa8, 0xc2a03f];
+    let si = 0;
+    for (const t of tables) {
+      for (const a of [0.5, 2.6, 4.6]) {
+        const cx2 = t.x + Math.cos(a) * 1.25, cz2 = t.z + Math.sin(a) * 1.25;
+        chairs.push({ x: cx2, z: cz2, rot: -a });
+        if (si % 3 !== 2) {
+          sitters.push({ x: cx2, y: 0, z: cz2, rot: -a, sy: 1 });
+          heads.push({ x: cx2, y: 1.28, z: cz2 });
+        }
+        si++;
+      }
+    }
+    const chairGeo = new THREE.BoxGeometry(0.52, 0.55, 0.52); chairGeo.translate(0, 0.27, 0);
+    instanced(scene, chairGeo, new THREE.MeshLambertMaterial({ color: 0x6b4a35 }), chairs);
+    const torsoGeo = new THREE.BoxGeometry(0.42, 0.66, 0.32); torsoGeo.translate(0, 0.92, 0);
+    const bodyMesh = new THREE.InstancedMesh(torsoGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), sitters.length);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler();
+    sitters.forEach((sp, k) => {
+      e4.set(0, sp.rot || 0, 0); q4.setFromEuler(e4);
+      m4.compose(new THREE.Vector3(sp.x, 0, sp.z), q4, new THREE.Vector3(1, 1, 1));
+      bodyMesh.setMatrixAt(k, m4);
+      bodyMesh.setColorAt(k, new THREE.Color(shirt[k % shirt.length]));
+    });
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    scene.add(bodyMesh);
+    const headGeo = new THREE.SphereGeometry(0.16, 7, 5);
+    instanced(scene, headGeo, new THREE.MeshLambertMaterial({ color: 0x8a5f3f }), heads);
+    for (const t of tables) B.colliders.push({ x: t.x, z: t.z, w: 1.3, d: 1.3, h: 0.8 });
   }
 
   // ---------- main gate (north, facing Green Plaza) ----------
@@ -539,7 +594,7 @@ export function buildCampus(scene) {
   landmarks.plaza = { x: 0, z: 196 };
 
   // ---------- patterned plaza floor ----------
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(150, 96),
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(92, 96),
     new THREE.MeshLambertMaterial({ map: plazaTexture() }));
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set(0, 0.02, 196);

@@ -49,7 +49,7 @@ function initRenderer() {
   renderer.domElement.id = 'view';
   app.insertBefore(renderer.domElement, app.firstChild);
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.12, 950);
+  camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.55, 950);
   clock = new THREE.Clock();
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -63,6 +63,7 @@ const setBar = (pct) => { bar.style.width = pct + '%'; };
 function build() {
   setBar(18);
   world = buildCampus(scene);
+  buildCamGrid(world.colliders);
   setBar(55);
   player = new Player(scene, world.colliders);
   setBar(70);
@@ -322,6 +323,34 @@ function hint(msg, ms = 2200) {
 // ---------------------------------------------------------------- loop
 const camFocus = new THREE.Vector3();
 const _want = new THREE.Vector3();
+
+// coarse grid over the static colliders so the chase camera can pull in
+// instead of ending up inside a building
+let camGrid = null;
+function buildCamGrid(colliders) {
+  camGrid = new Map();
+  for (const c of colliders) {
+    const x0 = Math.floor((c.x - c.w / 2) / 24), x1 = Math.floor((c.x + c.w / 2) / 24);
+    const z0 = Math.floor((c.z - c.d / 2) / 24), z1 = Math.floor((c.z + c.d / 2) / 24);
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iz = z0; iz <= z1; iz++) {
+        const k = ix + ',' + iz;
+        let a = camGrid.get(k);
+        if (!a) { a = []; camGrid.set(k, a); }
+        a.push(c);
+      }
+    }
+  }
+}
+function camBlocked(px, py, pz) {
+  if (!camGrid) return false;
+  const list = camGrid.get(Math.floor(px / 24) + ',' + Math.floor(pz / 24));
+  if (!list) return false;
+  for (const c of list) {
+    if (py < (c.h || 3) && Math.abs(px - c.x) < c.w / 2 && Math.abs(pz - c.z) < c.d / 2) return true;
+  }
+  return false;
+}
 const _dir = new THREE.Vector3();
 
 function updateCamera(dt) {
@@ -348,6 +377,14 @@ function updateCamera(dt) {
   _dir.set(Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
   _want.copy(camFocus).addScaledVector(_dir, -dist);
   _want.y = Math.max(1.3, _want.y + 1.0);
+  let shrink = 1;
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 5;
+    if (camBlocked(camFocus.x + (_want.x - camFocus.x) * t,
+                   camFocus.y + (_want.y - camFocus.y) * t,
+                   camFocus.z + (_want.z - camFocus.z) * t)) { shrink = Math.max(0.12, (i - 1) / 5); break; }
+  }
+  if (shrink < 1) _want.lerpVectors(camFocus, _want, shrink);
   camera.position.lerp(_want, 1 - Math.exp(-dt * 10));
   camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
 
