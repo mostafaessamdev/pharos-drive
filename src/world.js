@@ -21,9 +21,9 @@ export const PLAN = {
 };
 
 class Builder {
-  constructor() { this.styles = {}; this.roofs = { pos: [], nor: [], uv: [] }; this.colliders = []; }
+  constructor() { this.styles = {}; this.roofs = { pos: [], nor: [], uv: [], col: [] }; this.colliders = []; this.tint = [1, 1, 1]; }
   buf(style) {
-    if (!this.styles[style]) this.styles[style] = { pos: [], nor: [], uv: [] };
+    if (!this.styles[style]) this.styles[style] = { pos: [], nor: [], uv: [], col: [] };
     return this.styles[style];
   }
   quad(style, p0, p1, p2, p3, n, horiz) {
@@ -34,6 +34,7 @@ class Builder {
       b.pos.push(p[0], p[1], p[2]);
       b.nor.push(n[0], n[1], n[2]);
       b.uv.push(u(p), v(p));
+      b.col.push(this.tint[0], this.tint[1], this.tint[2]);
     }
   }
   box(x, z, w, d, h, style = 'lab', { y0 = 0, collide = true, roof = true } = {}) {
@@ -46,6 +47,7 @@ class Builder {
       const r = this.roofs;
       for (const p of [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z1], [x1, y1, z0], [x0, y1, z0]]) {
         r.pos.push(p[0], p[1], p[2]); r.nor.push(0, 1, 0); r.uv.push(p[0] / 8, p[2] / 8);
+        r.col.push(this.tint[0], this.tint[1], this.tint[2]);
       }
     }
     if (collide) this.colliders.push({ x, z, w, d, h: y1 });
@@ -56,19 +58,22 @@ class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
     g.computeBoundingSphere();
     return g;
   }
   build(scene) {
     for (const [style, b] of Object.entries(this.styles)) {
       if (!b.pos.length) continue;
-      const m = new THREE.Mesh(this.geometry(b), new THREE.MeshLambertMaterial({ map: facadeTexture(style) }));
+      const m = new THREE.Mesh(this.geometry(b), new THREE.MeshLambertMaterial({ map: facadeTexture(style), vertexColors: true }));
       m.matrixAutoUpdate = false; m.updateMatrix();
+      m.castShadow = true; m.receiveShadow = true;
       scene.add(m);
     }
     if (this.roofs.pos.length) {
-      const m = new THREE.Mesh(this.geometry(this.roofs), new THREE.MeshLambertMaterial({ color: 0xb9b1a0 }));
+      const m = new THREE.Mesh(this.geometry(this.roofs), new THREE.MeshLambertMaterial({ color: 0xb9b1a0, vertexColors: true }));
       m.matrixAutoUpdate = false; m.updateMatrix();
+      m.receiveShadow = true;
       scene.add(m);
     }
   }
@@ -92,6 +97,38 @@ function instanced(scene, geo, mat, placements) {
   return mesh;
 }
 
+const isMobile = (typeof window !== 'undefined') && (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+
+// Seven drooping fronds baked into one geometry so a whole palm canopy is one instance.
+function palmCanopyGeometry() {
+  const pos = [], nor = [], uv = [];
+  const FRONDS = 7, LEN = 3.1, WID = 0.62, DROP = 1.25, Y = 7.0;
+  for (let i = 0; i < FRONDS; i++) {
+    const a = (i / FRONDS) * Math.PI * 2 + 0.4;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const px = -dz, pz = dx;
+    const tipX = dx * LEN, tipZ = dz * LEN, tipY = Y - DROP;
+    const midX = dx * LEN * 0.5, midZ = dz * LEN * 0.5, midY = Y + 0.12;
+    const lx = midX + px * WID, lz = midZ + pz * WID;
+    const rx = midX - px * WID, rz = midZ - pz * WID;
+    const quad = [
+      [0, Y, 0], [lx, midY, lz], [tipX, tipY, tipZ],
+      [0, Y, 0], [tipX, tipY, tipZ], [rx, midY, rz],
+    ];
+    for (const v of quad) {
+      pos.push(v[0], v[1], v[2]);
+      nor.push(0, 1, 0);
+      uv.push(v[0] / 4, v[2] / 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildCampus(scene) {
   const B = new Builder();
   const landmarks = {};
@@ -105,21 +142,36 @@ export function buildCampus(scene) {
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set((GROUND.x0 + GROUND.x1) / 2, 0, (GROUND.z0 + GROUND.z1) / 2);
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const far = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0xb0a58d }));
   far.rotation.x = -Math.PI / 2; far.position.y = -0.06; scene.add(far);
 
   // ---------- buildings ----------
+  const TINTS = [
+    [1.00, 0.98, 0.94], [0.94, 0.97, 1.00], [1.00, 0.95, 0.88], [0.96, 0.94, 0.90],
+    [0.92, 0.97, 0.96], [1.00, 0.92, 0.88], [0.95, 0.95, 0.99], [0.99, 0.96, 0.90],
+  ];
+  let bi = 0;
   for (const b of PLAN.buildings) {
+    B.tint = TINTS[bi++ % TINTS.length];
     B.box(b.x, b.z, b.w, b.d, b.h, b.style);
-    // roof clutter: AC units / stair houses
+    B.box(b.x, b.z, b.w + 1.1, b.d + 1.1, 1.3, 'plinth', { roof: true });
+    B.box(b.x, b.z, b.w + 1.0, b.d + 1.0, 0.7, 'cornice', { y0: b.h, roof: true });
     if (b.h > 10) {
       B.box(b.x - b.w * 0.22, b.z - b.d * 0.15, 5, 4, 2.2, 'villa', { y0: b.h, collide: false });
       B.box(b.x + b.w * 0.26, b.z + b.d * 0.18, 4, 4, 1.8, 'villa', { y0: b.h, collide: false });
     }
-    // entrance canopy
-    if (b.h > 10) B.box(b.x, b.z + b.d / 2 + 3, Math.min(16, b.w * 0.45), 6, 0.5, 'glass', { y0: 4.6, collide: false });
+    const doorW = Math.min(9, b.w * 0.3);
+    B.box(b.x, b.z + b.d / 2 + 0.25, doorW, 0.5, 3.6, 'shop', { collide: false, roof: false });
+    if (b.h > 10) {
+      B.box(b.x, b.z + b.d / 2 + 3, doorW + 5, 6, 0.55, 'glass', { y0: 5.0, collide: false });
+      for (const sx of [-1, 1]) {
+        B.box(b.x + sx * (doorW / 2 + 1.8), b.z + b.d / 2 + 5.4, 0.55, 0.55, 5.0, 'cornice', { collide: false });
+      }
+    }
+    B.tint = [1, 1, 1];
     // name sign over the door
     if (b.name) {
       const sw = Math.min(20, b.w * 0.62);
@@ -207,11 +259,33 @@ export function buildCampus(scene) {
     [-20, -20], [20, -20], [-20, 20], [20, 20],
     [-140, 40], [140, 40], [-140, 8], [140, 8],
   ];
-  for (const [x, z] of palmSpots) palms.push({ x, z, rot: Math.random() * 6.28, s: 0.9 + Math.random() * 0.35 });
-  const trunkGeo = new THREE.CylinderGeometry(0.34, 0.62, 7.2, 5, 1); trunkGeo.translate(0, 3.6, 0);
-  const frondGeo = new THREE.ConeGeometry(2.7, 1.9, 7, 1); frondGeo.translate(0, 7.9, 0);
-  instanced(scene, trunkGeo, new THREE.MeshLambertMaterial({ color: 0x8a6b47 }), palms);
-  instanced(scene, frondGeo, new THREE.MeshLambertMaterial({ color: 0x3f7a3a }), palms);
+  for (const [x, z] of palmSpots) palms.push({ x, z, rot: Math.random() * 6.28, s: 0.85 + Math.random() * 0.5 });
+  const trunkGeo = new THREE.CylinderGeometry(0.34, 0.66, 7.2, 6, 1); trunkGeo.translate(0, 3.6, 0);
+  const frondGeo = palmCanopyGeometry();
+  const trunks = instanced(scene, trunkGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), palms);
+  const fronds = instanced(scene, frondGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), palms);
+  const cTrunk = new THREE.Color(), cFrond = new THREE.Color();
+  palms.forEach((pl, i) => {
+    cTrunk.setHSL(0.09, 0.28 + Math.random() * 0.12, 0.30 + Math.random() * 0.10);
+    trunks.setColorAt(i, cTrunk);
+    cFrond.setHSL(0.26 + Math.random() * 0.06, 0.38 + Math.random() * 0.16, 0.24 + Math.random() * 0.10);
+    fronds.setColorAt(i, cFrond);
+  });
+  trunks.instanceColor.needsUpdate = true; fronds.instanceColor.needsUpdate = true;
+  trunks.castShadow = fronds.castShadow = true;
+
+  const leafy = [];
+  for (const [x, z] of [[-118, -100], [-118, -66], [118, -100], [118, -66], [-24, 78], [24, 78], [-64, -30], [64, 40], [-104, 100], [104, 106], [-4, -96], [40, -96]]) {
+    leafy.push({ x, z, rot: Math.random() * 6.28, s: 0.9 + Math.random() * 0.4 });
+  }
+  const bTrunk = new THREE.CylinderGeometry(0.28, 0.42, 3.4, 5); bTrunk.translate(0, 1.7, 0);
+  const bCanopy = new THREE.IcosahedronGeometry(2.9, 1); bCanopy.translate(0, 4.6, 0); bCanopy.scale(1, 0.92, 1);
+  const bt = instanced(scene, bTrunk, new THREE.MeshLambertMaterial({ color: 0x6f5637 }), leafy);
+  const bc = instanced(scene, bCanopy, new THREE.MeshLambertMaterial({ color: 0xffffff }), leafy);
+  leafy.forEach((pl, i) => { cFrond.setHSL(0.27 + Math.random() * 0.05, 0.42, 0.26 + Math.random() * 0.08); bc.setColorAt(i, cFrond); });
+  bc.instanceColor.needsUpdate = true;
+  bt.castShadow = bc.castShadow = true;
+  for (const p of leafy) B.colliders.push({ x: p.x, z: p.z, w: 1.2, d: 1.2, h: 5 });
   for (const p of palms) B.colliders.push({ x: p.x, z: p.z, w: 1.4, d: 1.4, h: 7 });
 
   // ---------- street lamps (kept off the central axis) ----------
@@ -277,22 +351,23 @@ export function buildCampus(scene) {
     new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false, fog: false }));
   scene.add(sky);
   scene.fog = new THREE.Fog(0xcfe0ea, 200, 560);
-  // low-poly clouds, one instanced mesh
-  const puffs = [];
-  for (let i = 0; i < 7; i++) {
-    const a = Math.random() * Math.PI * 2, r = 260 + Math.random() * 240;
-    const cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = 170 + Math.random() * 60;
-    for (let k = 0; k < 3; k++) puffs.push({ x: cx + (k - 1) * 26, y: cy + Math.random() * 8, z: cz + Math.random() * 18, s: 22 + Math.random() * 14, sy: 9 + Math.random() * 4 });
-  }
-  const cloudGeo = new THREE.IcosahedronGeometry(1, 0);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.9 });
-  instanced(scene, cloudGeo, cloudMat, puffs);
-
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0xb6a98d, 1.05));
-  const sun = new THREE.DirectionalLight(0xfff2d6, 1.35);
-  sun.position.set(90, 130, 60); scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x9fc0e0, 0.35);
-  fill.position.set(-80, 60, -90); scene.add(fill);
+  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x9c8f74, 0.6));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
+  const sun = new THREE.DirectionalLight(0xfff1d4, 2.05);
+  sun.position.set(60, 90, 40);
+  sun.castShadow = true;
+  const SH = 55;
+  sun.shadow.camera.left = -SH; sun.shadow.camera.right = SH;
+  sun.shadow.camera.top = SH; sun.shadow.camera.bottom = -SH;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 320;
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.35;
+  sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun);
+  scene.add(sun.target);
+  const fill = new THREE.DirectionalLight(0xa8c8e8, 0.5);
+  fill.position.set(-70, 55, -80); scene.add(fill);
 
   // ---------- spawns, collectibles, landmarks ----------
   carSpawns.push(
@@ -318,5 +393,5 @@ export function buildCampus(scene) {
   landmarks.mall = { x: 30, z: 170 };
   landmarks.cafe = { x: -38, z: 73 };
 
-  return { colliders: B.colliders, landmarks, carSpawns, collectibles, bounds: { x: 195, z: 158 } };
+  return { colliders: B.colliders, landmarks, carSpawns, collectibles, sun, bounds: { x: 195, z: 158 } };
 }

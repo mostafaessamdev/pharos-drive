@@ -25,43 +25,58 @@ function finish(c, { repeat = null, aniso = 4 } = {}) {
 export function facadeTexture(kind = 'lab') {
   const key = 'facade:' + kind;
   if (cache.has(key)) return cache.get(key);
-  const S = 128;
+  const S = 160;
   const c = canvas(S, S);
   const g = c.getContext('2d');
 
   const schemes = {
-    lab:     { wall: '#e7e2d8', wall2: '#d8d2c6', glass: '#3f6b8a', glass2: '#8fc4e0', frame: '#b9b3a6' },
-    glass:   { wall: '#cfd8dd', wall2: '#bcc7ce', glass: '#2f5c78', glass2: '#7fb6d6', frame: '#9aa8b1' },
-    hall:    { wall: '#f0e7d6', wall2: '#e0d5c0', glass: '#4a6f86', glass2: '#a7cfe4', frame: '#c4b79f' },
-    shop:    { wall: '#5c6672', wall2: '#4b5560', glass: '#1d3b4d', glass2: '#5f9fc0', frame: '#39424c' },
-    villa:   { wall: '#efe4d0', wall2: '#ded1b8', glass: '#476b7f', glass2: '#9dc8de', frame: '#c0b096' },
-    brick:   { wall: '#c9a086', wall2: '#b58c73', glass: '#3c6376', glass2: '#93bdd1', frame: '#9c7a63' },
+    lab:     { wall: '#e8e0d2', wall2: '#d5cbb9', glass: '#35607d', glass2: '#8dc3de', frame: '#b3ab9c', pil: '#dcd3c2' },
+    glass:   { wall: '#cbd6dc', wall2: '#b4c2ca', glass: '#24506b', glass2: '#79b3d6', frame: '#93a3ad', pil: '#c0ccd3' },
+    hall:    { wall: '#f2e8d4', wall2: '#e2d5bc', glass: '#42687f', glass2: '#a3cde3', frame: '#c8b99e', pil: '#e8dcc4' },
+    shop:    { wall: '#5a6470', wall2: '#48525d', glass: '#15313f', glass2: '#5b9cbd', frame: '#333c46', pil: '#525c68' },
+    villa:   { wall: '#efe3cd', wall2: '#dccdb2', glass: '#40657a', glass2: '#9ac6dd', frame: '#bcab8f', pil: '#e4d7bd' },
+    brick:   { wall: '#c39a80', wall2: '#ac8369', glass: '#36596c', glass2: '#8bb4c9', frame: '#96705a', pil: '#b78d73' },
+    plinth:  { wall: '#9d968a', wall2: '#8b8479', glass: '#3a4a52', glass2: '#6f8590', frame: '#7d776d', pil: '#948d81' },
+    cornice: { wall: '#efe9dc', wall2: '#e0d8c9', glass: '#3a4a52', glass2: '#6f8590', frame: '#c9c1b1', pil: '#e6dfd1' },
   };
   const s = schemes[kind] || schemes.lab;
 
   g.fillStyle = s.wall; g.fillRect(0, 0, S, S);
   const grad = g.createLinearGradient(0, 0, S, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,.06)');
-  grad.addColorStop(.45, 'rgba(255,255,255,.05)');
-  grad.addColorStop(1, 'rgba(0,0,0,.09)');
+  grad.addColorStop(0, 'rgba(0,0,0,.10)');
+  grad.addColorStop(.35, 'rgba(255,255,255,.06)');
+  grad.addColorStop(.75, 'rgba(255,255,255,.02)');
+  grad.addColorStop(1, 'rgba(0,0,0,.14)');
   g.fillStyle = grad; g.fillRect(0, 0, S, S);
 
-  g.fillStyle = s.wall2; g.fillRect(0, S - 12, S, 12);
-  g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, S - 3, S, 3);
+  // structural pilasters at the tile edges
+  g.fillStyle = s.pil; g.fillRect(0, 0, S * 0.075, S); g.fillRect(S * 0.925, 0, S * 0.075, S);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(S * 0.075, 0, 2, S);
+  g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(S * 0.925 - 2, 0, 2, S);
 
-  const wx = S * 0.18, wy = S * 0.14, ww = S * 0.64, wh = S * 0.62;
-  g.fillStyle = s.frame; g.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
-  const wg = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+  // floor slab band at the bottom of the bay
+  g.fillStyle = s.wall2; g.fillRect(0, S - 18, S, 18);
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, S - 18, S, 2.5);
+  g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0, S - 4, S, 4);
+
+  // recessed window
+  const wx = S * 0.20, wy = S * 0.16, ww = S * 0.60, wh = S * 0.58;
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);   // recess shadow
+  g.fillStyle = s.frame; g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+  const wg = g.createLinearGradient(wx, wy, wx + ww * 0.7, wy + wh);
   wg.addColorStop(0, s.glass2);
-  wg.addColorStop(.5, s.glass);
-  wg.addColorStop(1, s.glass2);
+  wg.addColorStop(.45, s.glass);
+  wg.addColorStop(1, '#1d3a4c');
   g.fillStyle = wg; g.fillRect(wx, wy, ww, wh);
-  g.fillStyle = 'rgba(255,255,255,.35)';
+  // mullions + transom
+  g.fillStyle = 'rgba(240,246,250,.55)';
   g.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
-  g.fillStyle = 'rgba(0,0,0,.12)';
-  g.fillRect(wx, wy + wh * 0.52, ww, 2);
-  g.fillStyle = 'rgba(255,255,255,.16)';
-  g.beginPath(); g.moveTo(wx, wy + wh); g.lineTo(wx + ww * 0.5, wy); g.lineTo(wx + ww * 0.72, wy); g.lineTo(wx + ww * 0.22, wy + wh); g.closePath(); g.fill();
+  g.fillRect(wx, wy + wh * 0.42, ww, 2.5);
+  // glass reflection
+  g.fillStyle = 'rgba(255,255,255,.20)';
+  g.beginPath(); g.moveTo(wx, wy + wh); g.lineTo(wx + ww * 0.46, wy); g.lineTo(wx + ww * 0.66, wy); g.lineTo(wx + ww * 0.18, wy + wh); g.closePath(); g.fill();
+  // sill
+  g.fillStyle = 'rgba(255,255,255,.30)'; g.fillRect(wx - 8, wy + wh + 4, ww + 16, 4);
 
   const t = finish(c, { repeat: [1, 1] });
   cache.set(key, t);
@@ -112,11 +127,23 @@ export function groundTexture(plan = {}) {
   g.setLineDash([]);
   rect(0, 136, 420, 7, '#d9d3c4');          // sidewalk
 
-  // ---------- campus plot ----------
-  rrect(0, 0, 340, 260, 22, '#cdc6b6');
-  g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 1;
-  for (let x = -170; x <= 170; x += 8) { g.beginPath(); g.moveTo(X(x), Z(-130)); g.lineTo(X(x), Z(130)); g.stroke(); }
-  for (let z = -130; z <= 130; z += 8) { g.beginPath(); g.moveTo(X(-170), Z(z)); g.lineTo(X(170), Z(z)); g.stroke(); }
+  // ---------- campus plot: two-tone paving slabs ----------
+  rrect(0, 0, 340, 260, 22, '#c1b9a8');
+  for (let x = -170; x < 170; x += 6) {
+    for (let z = -130; z < 130; z += 6) {
+      const shade = ((x / 6 + z / 6) % 2 === 0) ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.045)';
+      g.fillStyle = shade;
+      g.fillRect(X(x), Z(z), 6 * sx, 6 * sz);
+    }
+  }
+  g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1;
+  for (let x = -170; x <= 170; x += 6) { g.beginPath(); g.moveTo(X(x), Z(-130)); g.lineTo(X(x), Z(130)); g.stroke(); }
+  for (let z = -130; z <= 130; z += 6) { g.beginPath(); g.moveTo(X(-170), Z(z)); g.lineTo(X(170), Z(z)); g.stroke(); }
+  for (let i = 0; i < 90; i++) {
+    const cx = -160 + Math.random() * 320, cz = -120 + Math.random() * 240, r = 2 + Math.random() * 7;
+    g.fillStyle = Math.random() > .5 ? 'rgba(120,110,90,.07)' : 'rgba(255,255,255,.05)';
+    g.beginPath(); g.ellipse(X(cx), Z(cz), r * sx, r * sz, 0, 0, Math.PI * 2); g.fill();
+  }
 
   // ---------- lawns under and around every building ----------
   const lawns = (plan.buildings || []).map((b) => ({ x: b.x, z: b.z, w: b.w + 16, d: b.d + 14 }));
@@ -145,6 +172,13 @@ export function groundTexture(plan = {}) {
   g.setLineDash([16, 14]);
   g.beginPath(); g.moveTo(X(-125), Z(8)); g.lineTo(X(125), Z(8)); g.stroke();
   g.setLineDash([]);
+  // kerbs along the roads
+  g.fillStyle = '#b9b3a4';
+  for (const [x, z, w, d] of [[0, 121, 58, 1.4], [0, 95, 58, 1.4], [-29, 108, 1.4, 26], [29, 108, 1.4, 26],
+    [0, 15.5, 250, 1.4], [0, 0.5, 250, 1.4], [-103.5, 58, 1.4, 96], [-88.5, 58, 1.4, 96],
+    [88.5, 58, 1.4, 96], [103.5, 58, 1.4, 96], [-6.5, -34, 1.4, 74], [6.5, -34, 1.4, 74]]) {
+    g.fillRect(X(x - w / 2), Z(z - d / 2), w * sx, d * sz);
+  }
 
   // ---------- walkways ----------
   const walk = '#ded7c6';
@@ -236,10 +270,12 @@ export function skyTexture() {
   const c = canvas(16, 256);
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#2a5c8f');
-  gr.addColorStop(.45, '#7fb2d8');
-  gr.addColorStop(.72, '#cfe4ef');
-  gr.addColorStop(1, '#efe6d2');
+  gr.addColorStop(0, '#1d4c7d');
+  gr.addColorStop(.28, '#3f7cad');
+  gr.addColorStop(.52, '#79aed4');
+  gr.addColorStop(.68, '#b6d6e8');
+  gr.addColorStop(.82, '#e2ecf0');
+  gr.addColorStop(1, '#f6e9d2');
   g.fillStyle = gr; g.fillRect(0, 0, 16, 256);
   const t = finish(c);
   cache.set('sky', t);

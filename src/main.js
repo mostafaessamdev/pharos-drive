@@ -40,6 +40,8 @@ function initRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.75 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.id = 'view';
   app.insertBefore(renderer.domElement, app.firstChild);
   scene = new THREE.Scene();
@@ -281,7 +283,8 @@ function toggleCar() {
   activeCar = car;
   player.mesh.visible = false;
   camYaw = car.yaw;
-  camDist = 11.5;
+  camDist = 15;
+  camPitch = Math.max(camPitch, 0.3);
   btnUse.textContent = 'انزل';
   toast('ركبت! سوّق بالجويستيك', 1600);
 }
@@ -307,14 +310,14 @@ function updateCamera(dt) {
   const focus = new THREE.Vector3();
   let dist = camDist;
   if (activeCar) {
-    focus.copy(activeCar.pos).add(new THREE.Vector3(0, 1.9, 0));
+    focus.copy(activeCar.pos).add(new THREE.Vector3(0, 2.4, 0));
     if (!dragging) {
       let d = activeCar.yaw - camYaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       camYaw += d * Math.min(1, dt * 2.6);
     }
-    dist = camDist + Math.min(4, Math.abs(activeCar.speed) * 0.12);
+    dist = camDist + Math.min(5, Math.abs(activeCar.speed) * 0.14);
   } else {
     focus.copy(player.pos).add(new THREE.Vector3(0, 1.55 + player.y, 0));
   }
@@ -377,6 +380,12 @@ function tick() {
     it.core.position.y = 1.5 + Math.sin(performance.now() * 0.002 + it.x) * 0.16;
   }
 
+  if (world.sun) {
+    const cx = player.pos.x, cz = player.pos.z;
+    world.sun.position.set(cx + 55, 95, cz + 38);
+    world.sun.target.position.set(cx, 0, cz);
+    world.sun.target.updateMatrixWorld();
+  }
   if (freeCam) { camera.position.set(freeCam[0], freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], freeCam[4], freeCam[5]); }
   else updateCamera(dt);
   updateHUD();
