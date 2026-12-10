@@ -3,7 +3,7 @@
 // facing Green Plaza, a road through the middle with planting, two car parks just
 // inside the gate, the academic cluster in the north, big halls in the east and south.
 import * as THREE from '../vendor/three.module.min.js';
-import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, plazaTileTexture, plazaLatticeTexture, roofTileTexture, latticeTexture, skyCubeTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture, crestTexture } from './textures.js';
+import { groundTexture, farTexture, pitchTexture, courtTexture, plazaTexture, plazaTileTexture, plazaLatticeTexture, plazaPavingMaterial, roofTileTexture, latticeTexture, skyCubeTexture, GROUND, facadeTexture, signTexture, skyTexture, curtainTexture, crestTexture } from './textures.js';
 
 const UV_U = 4.0;    // one texture bay every 4 m
 const UV_V = 3.5;    // one floor every 3.5 m
@@ -671,8 +671,7 @@ export function buildCampus(scene) {
   landmarks.plaza = { x: 0, z: 196 };
 
   // ---------- cream-and-tan lattice paving across the central plaza ----------
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(92, 96),
-    new THREE.MeshLambertMaterial({ map: plazaLatticeTexture() }));
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(92, 96), plazaPavingMaterial());
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set(0, 0.02, 196);
   plaza.receiveShadow = true;

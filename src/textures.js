@@ -338,6 +338,124 @@ export function courtTexture() {
   return t;
 }
 
+
+// Bake relief, roughness and per-tile variation into the plaza paving so the
+// surface reads as material instead of printed vector colour.
+function normalFromHeight(hc, strength = 2.2) {
+  const S = hc.width;
+  const src = hc.getContext('2d').getImageData(0, 0, S, S).data;
+  const out = document.createElement('canvas');
+  out.width = S; out.height = S;
+  const og = out.getContext('2d');
+  const img = og.createImageData(S, S);
+  const d = img.data;
+  const H = (x, y) => src[(((y + S) % S) * S + ((x + S) % S)) * 4] / 255;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+      const dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+      let nx = -dx, ny = -dy, nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      nx /= len; ny /= len; nz /= len;
+      const i = (y * S + x) * 4;
+      d[i] = (nx * 0.5 + 0.5) * 255;
+      d[i + 1] = (ny * 0.5 + 0.5) * 255;
+      d[i + 2] = (nz * 0.5 + 0.5) * 255;
+      d[i + 3] = 255;
+    }
+  }
+  og.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+function linearTexture(c, repeat) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (repeat) t.repeat.set(repeat[0], repeat[1]);
+  t.anisotropy = 8;
+  return t;
+}
+
+export function plazaPavingMaps() {
+  if (cache.has('pavingMaps')) return cache.get('pavingMaps');
+  const CELL = 256, N = 4, S = CELL * N;
+  const c = canvas(S, S), g = c.getContext('2d');
+  const hc = canvas(S, S), hg = hc.getContext('2d');
+  const rc = canvas(S, S), rg = rc.getContext('2d');
+  hg.fillStyle = '#f0f0f0'; hg.fillRect(0, 0, S, S);
+  rg.fillStyle = '#9e9e9e'; rg.fillRect(0, 0, S, S);
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const x = i * CELL, y = j * CELL;
+      const bright = 0.74 + Math.random() * 0.24;
+      const base = (i + j) % 2 ? [214, 200, 172] : [196, 181, 148];
+      const col = base.map((v) => Math.min(255, Math.round(v * bright)));
+      g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      g.fillRect(x, y, CELL, CELL);
+      // the diamond motif
+      g.save(); g.translate(x + CELL / 2, y + CELL / 2); g.rotate(Math.PI / 4);
+      g.fillStyle = `rgb(${Math.round(col[0] * 0.86)},${Math.round(col[1] * 0.85)},${Math.round(col[2] * 0.84)})`;
+      g.fillRect(-CELL * 0.3, -CELL * 0.3, CELL * 0.6, CELL * 0.6);
+      g.fillStyle = `rgb(${Math.min(255, col[0] + 30)},${Math.min(255, col[1] + 28)},${Math.min(255, col[2] + 24)})`;
+      g.fillRect(-CELL * 0.17, -CELL * 0.17, CELL * 0.34, CELL * 0.34);
+      g.restore();
+      // grime, different in every tile
+      const blot = 4 + ((Math.random() * 4) | 0);
+      for (let k = 0; k < blot; k++) {
+        const gx = x + Math.random() * CELL, gy = y + Math.random() * CELL, gr = 20 + Math.random() * 60;
+        const grd = g.createRadialGradient(gx, gy, 0, gx, gy, gr);
+        grd.addColorStop(0, 'rgba(92,82,60,0.13)');
+        grd.addColorStop(1, 'rgba(92,82,60,0)');
+        g.fillStyle = grd;
+        g.beginPath(); g.arc(gx, gy, gr, 0, 6.2832); g.fill();
+      }
+      // fine speckle so the tile is never one flat fill
+      for (let k = 0; k < 220; k++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(90,80,60,0.05)';
+        g.fillRect(x + Math.random() * CELL, y + Math.random() * CELL, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      }
+      const rough = 140 + Math.round(Math.random() * 70);
+      rg.fillStyle = `rgb(${rough},${rough},${rough})`;
+      rg.fillRect(x, y, CELL, CELL);
+    }
+  }
+  // joints: dark seam, lit lip, recessed height, rougher surface
+  for (let i = 0; i <= N; i++) {
+    const p = Math.min(S - 4, i * CELL);
+    // contact shadow either side of the seam, then the seam itself
+    for (let k = 9; k >= 3; k--) {
+      g.fillStyle = `rgba(84,70,50,${0.045 * (10 - k)})`;
+      g.fillRect(p - k, 0, 2 * k, S); g.fillRect(0, p - k, S, 2 * k);
+    }
+    g.fillStyle = 'rgba(78,64,44,0.88)'; g.fillRect(p - 2, 0, 4, S); g.fillRect(0, p - 2, S, 4);
+    g.fillStyle = 'rgba(255,252,240,0.22)'; g.fillRect(p + 2, 0, 2, S); g.fillRect(0, p + 2, S, 2);
+    hg.fillStyle = '#3e3e3e'; hg.fillRect(p - 4, 0, 8, S); hg.fillRect(0, p - 4, S, 8);
+    rg.fillStyle = '#efefef'; rg.fillRect(p - 3, 0, 6, S); rg.fillRect(0, p - 3, S, 6);
+  }
+  const map = finish(c, { repeat: [5.5, 6], aniso: 16 });
+  const normalMap = normalFromHeight(hc, 2.6);
+  normalMap.repeat.copy(map.repeat);
+  const roughnessMap = linearTexture(rc, [5.5, 6]);
+  const out = { map, normalMap, roughnessMap };
+  cache.set('pavingMaps', out);
+  return out;
+}
+
+export function plazaPavingMaterial() {
+  const m = plazaPavingMaps();
+  return new THREE.MeshStandardMaterial({
+    map: m.map,
+    normalMap: m.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: m.roughnessMap,
+    roughness: 1,
+    metalness: 0,
+  });
+}
+
 // The plaza floor: large patterned panels with a scalloped motif in cream, beige
 // and dusty maroon, laid in a grid. This is the floor of the real campus plaza.
 export function plazaTexture() {

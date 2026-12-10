@@ -23,7 +23,7 @@ let state = 'loading';              // loading | menu | playing
 let activeCar = null;
 const MIN_CAM_DIST = 3.4;
 let camHold = 6;
-let camYaw = 3.05, camPitch = 0.06, camDist = 8.2;
+let camYaw = 3.1, camPitch = 0.1, camDist = 8.2;
 let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
 let cash = 0, wanted = 0, wantedUntil = 0, lastBump = 0;
@@ -646,8 +646,8 @@ function toggleCar() {
 
 function resetPlayer() {
   if (activeCar) { activeCar = null; player.mesh.visible = true; btnUse.textContent = 'اركب'; }
-  player.placeAt(12, 222);
-  player.yaw = Math.PI; camYaw = 3.05; camPitch = 0.06; camDist = 8.2;
+  player.placeAt(-20, 232);
+  player.yaw = Math.PI; camYaw = 3.1; camPitch = 0.1; camDist = 8.2;
   camFocus.set(0, 0, 0);
   wanted = 0; renderWanted();
   snapCamera();
