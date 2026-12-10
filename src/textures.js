@@ -209,21 +209,6 @@ export function groundTexture(plan = {}) {
   rect(0, -282, 420, 26, '#3a3d44');
   rect(-192, 0, 26, 560, '#3a3d44');
   rect(192, 0, 26, 560, '#3a3d44');
-  // photographic asphalt over the ring road, one photo tile per 8 m
-  if (PHOTO.asphalt) {
-    const pat = g.createPattern(PHOTO.asphalt, 'repeat');
-    if (pat && pat.setTransform) {
-      const k = (8 * sx) / PHOTO.asphalt.width;
-      try { pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); } catch (e) { /* older browsers: leave unscaled */ }
-      g.save();
-      g.globalAlpha = 0.9;
-      g.fillStyle = pat;
-      for (const [rx, rz, rw, rd] of [[0, 278, 420, 26], [0, -282, 420, 26], [-192, 0, 26, 560], [192, 0, 26, 560]]) {
-        g.fillRect(X(rx - rw / 2), Z(rz - rd / 2), rw * sx, rd * sz);
-      }
-      g.restore();
-    }
-  }
   g.strokeStyle = 'rgba(240,240,220,.55)'; g.lineWidth = Math.max(1.5, 2.4 * sx);
   g.setLineDash([22, 20]);
   for (const z of [278, -282]) { g.beginPath(); g.moveTo(X(-210), Z(z)); g.lineTo(X(210), Z(z)); g.stroke(); }
@@ -357,8 +342,6 @@ export function courtTexture() {
 // and dusty maroon, laid in a grid. This is the floor of the real campus plaza.
 export function plazaTexture() {
   if (cache.has('plaza')) return cache.get('plaza');
-  const photo = photoTexture('scallop', [16, 16]);
-  if (photo) { cache.set('plaza', photo); return photo; }
   const S = 256;
   const c = canvas(S, S);
   const g = c.getContext('2d');
@@ -490,8 +473,6 @@ export function skyCubeTexture() {
 // in cream and tan tones.
 export function plazaLatticeTexture() {
   if (cache.has('plazalattice')) return cache.get('plazalattice');
-  const photo = photoTexture('lattice', [22, 24]);
-  if (photo) { cache.set('plazalattice', photo); return photo; }
   const S = 256;
   const c = canvas(S, S);
   const g = c.getContext('2d');
