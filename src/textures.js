@@ -84,7 +84,7 @@ export function facadeTexture(kind = 'lab') {
 }
 
 // The campus plan is painted once into a single texture: lawns, walkways, roads, plaza, parking, pitch.
-export const GROUND = { x0: -210, x1: 210, z0: -170, z1: 170, px: 2048 };
+export const GROUND = { x0: -230, x1: 230, z0: -330, z1: 330, px: 2048 };
 
 export function groundTexture(plan = {}) {
   const S = GROUND.px;
@@ -95,144 +95,169 @@ export function groundTexture(plan = {}) {
   const X = (x) => (x - GROUND.x0) * sx;
   const Z = (z) => (z - GROUND.z0) * sz;
   const rect = (x, z, w, d, fill) => { g.fillStyle = fill; g.fillRect(X(x - w / 2), Z(z - d / 2), w * sx, d * sz); };
-  const rrect = (x, z, w, d, r, fill) => {
+  const poly = (pts, fill) => {
     g.fillStyle = fill; g.beginPath();
-    const px = X(x - w / 2), pz = Z(z - d / 2), pw = w * sx, pd = d * sz;
-    const rr = Math.min(r, Math.min(pw, pd) / 2);
-    g.moveTo(px + rr, pz); g.arcTo(px + pw, pz, px + pw, pz + pd, rr);
-    g.arcTo(px + pw, pz + pd, px, pz + pd, rr); g.arcTo(px, pz + pd, px, pz, rr);
-    g.arcTo(px, pz, px + pw, pz, rr); g.closePath(); g.fill();
+    pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.closePath(); g.fill();
   };
-  const path = (pts, width, fill) => {
+  const path = (pts, width, fill, dash) => {
     g.strokeStyle = fill; g.lineWidth = width * sx; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (dash) g.setLineDash(dash);
     g.beginPath();
     pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
     g.stroke();
+    g.setLineDash([]);
   };
 
   // ---------- outer city ----------
   g.fillStyle = '#b9ae96'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2200; i++) {
+  for (let i = 0; i < 2400; i++) {
     g.fillStyle = Math.random() > .5 ? 'rgba(0,0,0,.045)' : 'rgba(255,255,255,.05)';
     g.fillRect(Math.random() * S, Math.random() * S, 8 + Math.random() * 20, 8 + Math.random() * 20);
   }
 
-  // ---------- streets ----------
-  rect(0, 152, 420, 26, '#3a3d44');
-  rect(-196, 40, 26, 300, '#3a3d44');
-  g.strokeStyle = 'rgba(240,240,220,.6)'; g.lineWidth = Math.max(2, 3 * sx);
-  g.setLineDash([26, 22]);
-  g.beginPath(); g.moveTo(X(-210), Z(152)); g.lineTo(X(210), Z(152)); g.stroke();
-  g.beginPath(); g.moveTo(X(-196), Z(-170)); g.lineTo(X(-196), Z(170)); g.stroke();
-  g.setLineDash([]);
-  rect(0, 136, 420, 7, '#d9d3c4');          // sidewalk
+  // ---------- the canal along the south edge ----------
+  rect(0, -320, 460, 44, '#2f5f7a');
+  rect(0, -296, 460, 6, '#3f7288');
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = 'rgba(255,255,255,.05)';
+    g.fillRect(Math.random() * S, Z(-320) + Math.random() * 44 * sz, 10 + Math.random() * 26, 2);
+  }
 
-  // ---------- campus plot: two-tone paving slabs ----------
-  rrect(0, 0, 340, 260, 22, '#c1b9a8');
-  for (let x = -170; x < 170; x += 6) {
-    for (let z = -130; z < 130; z += 6) {
-      const shade = ((x / 6 + z / 6) % 2 === 0) ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.045)';
-      g.fillStyle = shade;
-      g.fillRect(X(x), Z(z), 6 * sx, 6 * sz);
+  // ---------- ring road around the campus ----------
+  rect(0, 278, 420, 26, '#3a3d44');
+  rect(0, -282, 420, 26, '#3a3d44');
+  rect(-192, 0, 26, 560, '#3a3d44');
+  rect(192, 0, 26, 560, '#3a3d44');
+  g.strokeStyle = 'rgba(240,240,220,.55)'; g.lineWidth = Math.max(1.5, 2.4 * sx);
+  g.setLineDash([22, 20]);
+  for (const z of [278, -282]) { g.beginPath(); g.moveTo(X(-210), Z(z)); g.lineTo(X(210), Z(z)); g.stroke(); }
+  for (const x of [-192, 192]) { g.beginPath(); g.moveTo(X(x), Z(-290)); g.lineTo(X(x), Z(290)); g.stroke(); }
+  g.setLineDash([]);
+  // pavements
+  rect(0, 262, 420, 6, '#d9d3c4'); rect(0, 294, 420, 6, '#d9d3c4');
+  rect(0, -266, 420, 6, '#d9d3c4'); rect(0, -298, 420, 6, '#d9d3c4');
+  rect(-176, 0, 6, 560, '#d9d3c4'); rect(-208, 0, 6, 560, '#d9d3c4');
+  rect(176, 0, 6, 560, '#d9d3c4'); rect(208, 0, 6, 560, '#d9d3c4');
+  // zebra outside the main gate
+  g.fillStyle = 'rgba(240,240,230,.7)';
+  for (let k = -5; k <= 5; k++) g.fillRect(X(k * 3.4), Z(265), 1.7 * sx, 24 * sz);
+
+  // ---------- campus plot: the real boundary polygon ----------
+  const outline = plan.outline || [];
+  if (outline.length) {
+    poly(outline, '#c1b9a8');
+    // paving slabs inside the plot
+    g.save();
+    g.beginPath();
+    outline.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.closePath(); g.clip();
+    for (let x = -160; x < 160; x += 6) {
+      for (let z = -260; z < 270; z += 6) {
+        if (((x / 6 + z / 6) % 2) === 0) { g.fillStyle = 'rgba(255,255,255,.05)'; }
+        else { g.fillStyle = 'rgba(0,0,0,.04)'; }
+        g.fillRect(X(x), Z(z), 6 * sx, 6 * sz);
+      }
+    }
+    // kerb line hugging the boundary
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = Math.max(1, 0.4 * sx);
+    g.beginPath();
+    outline.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.closePath(); g.stroke();
+    g.restore();
+  }
+
+  // ---------- open yards and parking ----------
+  for (const y of (plan.yards || [])) rect(y.x, y.z, y.w, y.d, '#a89c86');
+  for (const p of (plan.parking || [])) {
+    rect(p.x, p.z, p.w, p.d, '#4b4f57');
+    g.strokeStyle = 'rgba(240,234,214,.55)'; g.lineWidth = Math.max(1, 0.16 * sx);
+    for (let i = -3; i <= 3; i++) {
+      g.beginPath();
+      g.moveTo(X(p.x + i * 6), Z(p.z - p.d / 2 + 2));
+      g.lineTo(X(p.x + i * 6), Z(p.z + p.d / 2 - 2));
+      g.stroke();
     }
   }
-  g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1;
-  for (let x = -170; x <= 170; x += 6) { g.beginPath(); g.moveTo(X(x), Z(-130)); g.lineTo(X(x), Z(130)); g.stroke(); }
-  for (let z = -130; z <= 130; z += 6) { g.beginPath(); g.moveTo(X(-170), Z(z)); g.lineTo(X(170), Z(z)); g.stroke(); }
-  for (let i = 0; i < 90; i++) {
-    const cx = -160 + Math.random() * 320, cz = -120 + Math.random() * 240, r = 2 + Math.random() * 7;
-    g.fillStyle = Math.random() > .5 ? 'rgba(120,110,90,.07)' : 'rgba(255,255,255,.05)';
-    g.beginPath(); g.ellipse(X(cx), Z(cz), r * sx, r * sz, 0, 0, Math.PI * 2); g.fill();
+
+  // ---------- the road through the middle ----------
+  for (const r of (plan.roads || [])) {
+    // planted verge either side of the road, then the carriageway on top
+    path(r, 26, 'rgba(74,110,64,.5)');
+    path(r, 11, '#41454d');
+    path(r, 0.9, 'rgba(240,240,220,.45)', [16, 14]);
   }
 
-  // ---------- lawns under and around every building ----------
-  const lawns = (plan.buildings || []).map((b) => ({ x: b.x, z: b.z, w: b.w + 16, d: b.d + 14 }));
-  lawns.push({ x: -120, z: 88, w: 96, d: 58 }, { x: 112, z: -8, w: 96, d: 58 }, { x: 0, z: 40, w: 0, d: 0 });
-  for (const l of lawns) {
-    if (!l.w) continue;
-    rrect(l.x, l.z, l.w, l.d, 10, '#6f9b52');
-  }
-  // grass noise
-  for (let i = 0; i < 2200; i++) {
-    const gx = X(-170) + Math.random() * (340 * sx);
-    const gz = Z(-130) + Math.random() * (260 * sz);
-    g.fillStyle = Math.random() > .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)';
-    g.fillRect(gx, gz, 6, 6);
-  }
+  // ---------- building footprints (so the ground reads under every block) ----------
+  for (const b of (plan.buildings || [])) rect(b.x, b.z, b.w + 3, b.d + 3, 'rgba(0,0,0,.06)');
 
-  // ---------- roads ----------
-  const road = '#4b4f57';
-  rect(0, 108, 58, 26, road);
-  rect(0, 104, 22, 34, road);
-  rect(-96, 58, 15, 96, road);
-  rect(96, 58, 15, 96, road);
-  rect(0, 8, 250, 13, road);
-  rect(0, -34, 13, 74, road);
-  g.strokeStyle = 'rgba(245,245,225,.45)'; g.lineWidth = Math.max(2, 2 * sx);
-  g.setLineDash([16, 14]);
-  g.beginPath(); g.moveTo(X(-125), Z(8)); g.lineTo(X(125), Z(8)); g.stroke();
-  g.setLineDash([]);
-  // kerbs along the roads
-  g.fillStyle = '#b9b3a4';
-  for (const [x, z, w, d] of [[0, 121, 58, 1.4], [0, 95, 58, 1.4], [-29, 108, 1.4, 26], [29, 108, 1.4, 26],
-    [0, 15.5, 250, 1.4], [0, 0.5, 250, 1.4], [-103.5, 58, 1.4, 96], [-88.5, 58, 1.4, 96],
-    [88.5, 58, 1.4, 96], [103.5, 58, 1.4, 96], [-6.5, -34, 1.4, 74], [6.5, -34, 1.4, 74]]) {
-    g.fillRect(X(x - w / 2), Z(z - d / 2), w * sx, d * sz);
-  }
-
-  // ---------- walkways ----------
-  const walk = '#ded7c6';
-  path([[0, 108], [0, 60], [0, 30]], 9, walk);
-  for (const b of (plan.buildings || [])) {
-    const front = b.z + (b.d / 2) + 1;
-    path([[b.x, front], [b.x, 0]], 7, walk);
-  }
-  path([[-130, 0], [130, 0]], 9, walk);
-  path([[0, -30], [0, -100]], 7, walk);
-
-  // ---------- plaza ----------
-  g.fillStyle = '#e2dbc9';
-  g.beginPath(); g.arc(X(0), Z(0), 46 * sx, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#d3ccb8';
-  g.beginPath(); g.arc(X(0), Z(0), 36 * sx, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = Math.max(2, 1.6 * sx);
-  for (const r of [46, 40, 32, 22]) { g.beginPath(); g.arc(X(0), Z(0), r * sx, 0, Math.PI * 2); g.stroke(); }
-  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
-    g.beginPath(); g.moveTo(X(Math.cos(a) * 20), Z(Math.sin(a) * 20));
-    g.lineTo(X(Math.cos(a) * 46), Z(Math.sin(a) * 46)); g.stroke();
-  }
-
-  // ---------- parking ----------
-  rect(-108, 66, 64, 42, '#454952');
-  g.strokeStyle = 'rgba(240,240,220,.55)'; g.lineWidth = Math.max(1.5, 1.3 * sx);
-  for (let i = 0; i <= 9; i++) {
-    const x = -138 + i * 7;
-    g.beginPath(); g.moveTo(X(x), Z(48)); g.lineTo(X(x), Z(60)); g.stroke();
-    g.beginPath(); g.moveTo(X(x), Z(72)); g.lineTo(X(x), Z(84)); g.stroke();
-  }
-
-  // ---------- sports pitch ----------
-  rect(112, 78, 62, 36, '#4f8a45');
-  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = Math.max(1.5, 1.2 * sx);
-  g.strokeRect(X(112 - 28), Z(78 - 16), 56 * sx, 32 * sz);
-  g.beginPath(); g.moveTo(X(112), Z(78 - 16)); g.lineTo(X(112), Z(78 + 16)); g.stroke();
-  g.beginPath(); g.arc(X(112), Z(78), 7 * sx, 0, Math.PI * 2); g.stroke();
-
-  // ---------- gate threshold + crossing ----------
-  rect(0, 126, 44, 12, '#5a5f68');
-  g.fillStyle = 'rgba(255,255,255,.85)';
-  for (let i = 0; i < 7; i++) g.fillRect(X(-9 + i * 3), Z(139), 1.6 * sx, 22 * sz);
-
-  // ---------- soft vignette so the plot reads as a place ----------
-  const vg = g.createRadialGradient(X(0), Z(0), 120 * sx, X(0), Z(0), 300 * sx);
-  vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(20,20,20,.20)');
-  g.fillStyle = vg; g.fillRect(0, 0, S, S);
-
-  return finish(c, { aniso: 8 });
+  return finish(c, { aniso: 4 });
 }
 
-// Painted sign board with Arabic + Latin text.
+// Tiled outer-city ground: same sandy tone as the campus texture's outer band, so the
+// plane beyond the campus edge reads as ground instead of a flat grey slab.
+export function farTexture() {
+  if (cache.has('far')) return cache.get('far');
+  const S = 256;
+  const c = canvas(S, S);
+  const g = c.getContext('2d');
+  g.fillStyle = '#b9ae96'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = Math.random() > .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.055)';
+    g.fillRect(Math.random() * S, Math.random() * S, 6 + Math.random() * 22, 6 + Math.random() * 22);
+  }
+  // faint city blocks: pavement bands + asphalt strips
+  g.fillStyle = 'rgba(58,61,68,.55)'; g.fillRect(0, 96, S, 30);
+  g.fillStyle = 'rgba(58,61,68,.4)'; g.fillRect(96, 0, 26, S);
+  g.fillStyle = 'rgba(230,225,210,.5)'; g.fillRect(0, 88, S, 5); g.fillRect(88, 0, 5, S);
+  const t = finish(c, { repeat: [40, 40], aniso: 4 });
+  cache.set('far', t);
+  return t;
+}
+
+// Full-size football pitch: mown stripes, touchlines, centre circle, boxes.
+export function pitchTexture() {
+  if (cache.has('pitch')) return cache.get('pitch');
+  const W = 512, H = 1024;
+  const c = canvas(W, H);
+  const g = c.getContext('2d');
+  const stripes = 14;
+  for (let i = 0; i < stripes; i++) {
+    g.fillStyle = i % 2 ? '#3f7a3c' : '#468543';
+    g.fillRect(0, (H / stripes) * i, W, H / stripes + 1);
+  }
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5;
+  g.strokeRect(24, 24, W - 48, H - 48);
+  g.beginPath(); g.moveTo(24, H / 2); g.lineTo(W - 24, H / 2); g.stroke();
+  g.beginPath(); g.arc(W / 2, H / 2, 78, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(W / 2, H / 2, 6, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
+  g.strokeRect(W / 2 - 120, 24, 240, 110);
+  g.strokeRect(W / 2 - 120, H - 134, 240, 110);
+  g.strokeRect(W / 2 - 56, 24, 112, 46);
+  g.strokeRect(W / 2 - 56, H - 70, 112, 46);
+  const t = finish(c, { aniso: 4 });
+  cache.set('pitch', t);
+  return t;
+}
+
+// Two painted multi-purpose courts side by side.
+export function courtTexture() {
+  if (cache.has('courts')) return cache.get('courts');
+  const W = 512, H = 512;
+  const c = canvas(W, H);
+  const g = c.getContext('2d');
+  g.fillStyle = '#8c4a3c'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4;
+  for (const x0 of [8, W / 2 + 8]) {
+    g.strokeRect(x0, 10, W / 2 - 16, H - 20);
+    g.beginPath(); g.moveTo(x0, H / 2); g.lineTo(x0 + W / 2 - 16, H / 2); g.stroke();
+    g.beginPath(); g.arc(x0 + (W / 2 - 16) / 2, H / 2, 40, 0, Math.PI * 2); g.stroke();
+  }
+  const t = finish(c, { aniso: 4 });
+  cache.set('courts', t);
+  return t;
+}
+
 export function signTexture(lines, opts = {}) {
   const { w = 512, h = 128, bg = '#123a5e', fg = '#ffffff', accent = '#ffd166', border = true } = opts;
   const c = canvas(w, h);

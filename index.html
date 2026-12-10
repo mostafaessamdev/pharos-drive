@@ -42,6 +42,17 @@
     color:var(--dim); text-align:center; max-width:90vw; backdrop-filter:blur(6px); transition:opacity .3s; opacity:0;}
   #hint.show{opacity:1;}
 
+  /* ---------- minimap + money ---------- */
+  #map{position:absolute; left:calc(10px + env(safe-area-inset-left)); top:calc(74px + env(safe-area-inset-top));
+    width:104px; height:104px; border-radius:16px; border:1px solid var(--line); background:rgba(9,17,28,.62);
+    box-shadow:0 8px 22px rgba(0,0,0,.32); backdrop-filter:blur(6px);}
+  #cash{position:absolute; left:calc(10px + env(safe-area-inset-left)); top:calc(186px + env(safe-area-inset-top));
+    background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:4px 11px; font-size:14px;
+    font-weight:800; color:#7ff0a5; font-variant-numeric:tabular-nums; backdrop-filter:blur(6px);}
+  #wanted{position:absolute; left:calc(12px + env(safe-area-inset-left)); top:calc(216px + env(safe-area-inset-top));
+    color:#ff6b6b; font-size:17px; letter-spacing:3px; text-shadow:0 2px 8px rgba(0,0,0,.6);}
+  #wanted.off{display:none;}
+
   /* ---------- touch controls ---------- */
   #touch{position:absolute; inset:0; z-index:6; pointer-events:none;}
   #joy{position:absolute; width:128px; height:128px; border-radius:50%; pointer-events:auto;
@@ -90,6 +101,9 @@
       <div id="mission"><b>مهمة ١</b><span class="sub">روح مكتبة الجامعة</span></div>
       <div id="speedo"><span id="mode">🚶</span><br><b id="spd">0</b></div>
     </div>
+    <canvas id="map" width="208" height="208"></canvas>
+    <div id="cash"><b id="money">$0</b></div>
+    <div id="wanted" class="off"></div>
     <div id="toast"></div>
     <div id="hint"></div>
   </div>

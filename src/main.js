@@ -1,7 +1,8 @@
 // فاروس درايف — bootstrap, input, camera, missions.
 import * as THREE from '../vendor/three.module.min.js';
-import { buildCampus } from './world.js';
+import { buildCampus, PLAN, CAMPUS } from './world.js';
 import { Player, Car, createCollectible } from './actors.js';
+import { Traffic, Crowd, makeLoop } from './city.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app');
@@ -10,6 +11,7 @@ const loading = $('loading'), start = $('start');
 const missionEl = $('mission'), toastEl = $('toast'), hintEl = $('hint'), spdEl = $('spd'), modeEl = $('mode');
 const btnUse = $('btnUse'), btnJump = $('btnJump'), btnBrake = $('btnBrake'), btnReset = $('btnReset');
 const joyEl = $('joy'), knobEl = $('knob'), touchEl = $('touch');
+const moneyEl = $('money'), wantedEl = $('wanted'), mapEl = $('map');
 
 const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const params = new URLSearchParams(location.search);
@@ -21,6 +23,8 @@ let activeCar = null;
 let camYaw = Math.PI, camPitch = 0.34, camDist = 8.2;
 let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
+let cash = 0, wanted = 0, wantedUntil = 0, lastBump = 0;
+let traffic = null, crowd = null;
 let beacon;
 let freeCam = null;
 
@@ -72,6 +76,11 @@ function build() {
   }
   setBar(85);
   for (const c of world.collectibles) items.push(createCollectible(scene, c));
+
+  // moving city: traffic on the ring road, people on the pavements
+  traffic = new Traffic(scene, makeLoop(world.roads.ring), 10, { lane: 3.6, speed: 12 });
+  crowd = new Crowd(scene, world.roads.pavements.map(makeLoop), 14);
+  initMap();
 
   // objective beacon
   beacon = new THREE.Group();
@@ -132,6 +141,7 @@ function toast(msg, ms = 1900) {
 function advance() {
   missionIndex++;
   renderMission();
+  addCash(250);
   if (missionIndex >= M.length) toast('مبروك! خلصت كل المهام 🎉', 3200);
   else toast('تمام! المهمة اللي بعدها ظهرت', 2200);
 }
@@ -146,7 +156,7 @@ function checkMissions(dt) {
       if (d < 2.4) {
         it.taken = true; it.group.visible = false;
         collected++;
-        toast(collected >= 5 ? 'جمعت الخمسة كلهم!' : `حاجة ${collected}/5 ✔`);
+        addCash(50, collected >= 5 ? 'جمعت الخمسة كلهم!' : `حاجة ${collected}/5 ✔`);
         renderMission();
         if (collected >= 5) advance();
       }
@@ -275,6 +285,7 @@ function toggleCar() {
     player.yaw = activeCar ? 0 : player.yaw;
     camDist = 8.2;
     btnUse.textContent = 'اركب';
+    snapCamera();
     hint(' ');
     return;
   }
@@ -291,8 +302,11 @@ function toggleCar() {
 
 function resetPlayer() {
   if (activeCar) { activeCar = null; player.mesh.visible = true; btnUse.textContent = 'اركب'; }
-  player.placeAt(0, 104);
+  player.placeAt(0, 236);
   player.yaw = Math.PI; camYaw = Math.PI; camDist = 8.2;
+  camFocus.set(0, 0, 0);
+  wanted = 0; renderWanted();
+  snapCamera();
   toast('رجعناك للبوابة', 1200);
 }
 
@@ -306,27 +320,183 @@ function hint(msg, ms = 2200) {
 }
 
 // ---------------------------------------------------------------- loop
+const camFocus = new THREE.Vector3();
+const _want = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+
 function updateCamera(dt) {
-  const focus = new THREE.Vector3();
   let dist = camDist;
+  const target = new THREE.Vector3();
   if (activeCar) {
-    focus.copy(activeCar.pos).add(new THREE.Vector3(0, 2.4, 0));
+    const sp = activeCar.speed;
+    target.copy(activeCar.pos).add(new THREE.Vector3(0, 2.35, 0))
+      .addScaledVector(activeCar.forward, Math.min(7, Math.abs(sp) * 0.2));
     if (!dragging) {
       let d = activeCar.yaw - camYaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      camYaw += d * Math.min(1, dt * 2.6);
+      camYaw += d * Math.min(1, dt * 3.1);
     }
-    dist = camDist + Math.min(5, Math.abs(activeCar.speed) * 0.14);
+    dist = camDist + Math.min(6, Math.abs(sp) * 0.17);
   } else {
-    focus.copy(player.pos).add(new THREE.Vector3(0, 1.55 + player.y, 0));
+    target.copy(player.pos).add(new THREE.Vector3(0, 1.5 + player.y, 0));
   }
+  if (!camFocus.lengthSq()) camFocus.copy(target);
+  camFocus.lerp(target, 1 - Math.exp(-dt * 14));
+
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
-  const dir = new THREE.Vector3(Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
-  const want = focus.clone().addScaledVector(dir, -dist);
-  want.y = Math.max(1.2, want.y + 1.0);
-  camera.position.lerp(want, 1 - Math.exp(-dt * 9));
-  camera.lookAt(focus.x, focus.y + 0.2, focus.z);
+  _dir.set(Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
+  _want.copy(camFocus).addScaledVector(_dir, -dist);
+  _want.y = Math.max(1.3, _want.y + 1.0);
+  camera.position.lerp(_want, 1 - Math.exp(-dt * 10));
+  camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
+
+  const fov = activeCar ? 64 + Math.min(11, Math.abs(activeCar.speed) * 0.42) : 64;
+  if (Math.abs(camera.fov - fov) > 0.05) {
+    camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
+    camera.updateProjectionMatrix();
+  }
+}
+
+function addCash(n, why) {
+  cash += n;
+  moneyEl.textContent = '$' + cash.toLocaleString('en-US');
+  if (why) toast(why + ' +$' + n, 1600);
+}
+
+function heat(n) {
+  wanted = Math.min(5, wanted + n);
+  wantedUntil = performance.now() + 22000;
+  renderWanted();
+}
+
+function renderWanted() {
+  if (wanted <= 0) { wantedEl.classList.add('off'); wantedEl.textContent = ''; return; }
+  wantedEl.classList.remove('off');
+  wantedEl.textContent = '★'.repeat(wanted);
+}
+
+function updateWanted(dt) {
+  const now = performance.now();
+  if (wanted > 0 && now > wantedUntil) { wanted--; wantedUntil = now + 9000; renderWanted(); }
+  if (now - lastBump < 1500) return;
+  const p = activeCar ? activeCar.pos : player.pos;
+  if (traffic && traffic.positions) {
+    for (const c of traffic.positions) {
+      if (!c) continue;
+      if (Math.hypot(c.x - p.x, c.z - p.z) < (activeCar ? 2.6 : 1.6)) {
+        lastBump = now; heat(activeCar ? 2 : 1); toast('خبطت عربية! 🚨', 1500); break;
+      }
+    }
+  }
+  if (crowd && crowd.positions && !activeCar) {
+    for (const c of crowd.positions) {
+      if (!c) continue;
+      if (Math.hypot(c.x - p.x, c.z - p.z) < 1.0) { lastBump = now; heat(1); toast('خدت بالك من الناس! 🚨', 1500); break; }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- minimap
+const MAP = { x0: -235, x1: 235, z0: -335, z1: 335 };
+let mapCtx = null, mapStatic = null, mapAcc = 0;
+
+function initMap() {
+  const s = mapEl.width;
+  mapCtx = mapEl.getContext('2d');
+  mapStatic = document.createElement('canvas');
+  mapStatic.width = s; mapStatic.height = s;
+  const g = mapStatic.getContext('2d');
+  const sx = s / (MAP.x1 - MAP.x0), sz = s / (MAP.z1 - MAP.z0);
+  const X = (x) => (x - MAP.x0) * sx, Z = (z) => (z - MAP.z0) * sz;
+  g.fillStyle = '#0d1a26'; g.fillRect(0, 0, s, s);
+  // ring road
+  g.strokeStyle = '#2c3745'; g.lineWidth = 26 * sx; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(X(-192), Z(-282)); g.lineTo(X(192), Z(-282)); g.lineTo(X(192), Z(278)); g.lineTo(X(-192), Z(278)); g.closePath(); g.stroke();
+  // canal
+  g.fillStyle = '#1b3a4d'; g.fillRect(0, Z(-330), s, 48 * sz);
+  // campus boundary polygon
+  const outline = (world && world.outline) || [];
+  if (outline.length) {
+    g.fillStyle = '#1d3527';
+    g.beginPath();
+    outline.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.closePath(); g.fill();
+    g.strokeStyle = '#57d38a'; g.lineWidth = 1.6; g.stroke();
+  }
+  // roads through the campus
+  g.strokeStyle = '#3d4a58'; g.lineWidth = 8 * sx; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of ((world && world.roads) ? [world.roads.inner] : [])) {
+    g.beginPath();
+    r.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.stroke();
+  }
+  // parking areas
+  g.fillStyle = '#4a5a68';
+  for (const p of (CAMPUS.parking || [])) g.fillRect(X(p.x - p.w / 2), Z(p.z - p.d / 2), p.w * sx, p.d * sz);
+  // buildings
+  for (const b of PLAN.buildings) {
+    g.fillStyle = b.style === 'hall' ? '#6d8fb3' : '#456a8c';
+    g.fillRect(X(b.x - b.w / 2), Z(b.z - b.d / 2), b.w * sx, b.d * sz);
+  }
+  // gate
+  g.fillStyle = '#ffd166'; g.fillRect(X(-8), Z(248), 16 * sx, 6 * sz);
+}
+
+function drawMap(dt) {
+  if (!mapCtx) return;
+  mapAcc += dt;
+  if (mapAcc < 0.08) return;
+  mapAcc = 0;
+  const s = mapEl.width;
+  const sx = s / (MAP.x1 - MAP.x0), sz = s / (MAP.z1 - MAP.z0);
+  const X = (x) => (x - MAP.x0) * sx, Z = (z) => (z - MAP.z0) * sz;
+  mapCtx.clearRect(0, 0, s, s);
+  mapCtx.drawImage(mapStatic, 0, 0);
+  // traffic
+  if (traffic && traffic.positions) {
+    mapCtx.fillStyle = 'rgba(255,255,255,.45)';
+    for (const c of traffic.positions) { if (c) mapCtx.fillRect(X(c.x) - 1.5, Z(c.z) - 1.5, 3, 3); }
+  }
+  const p = activeCar ? activeCar.pos : player.pos;
+  const yaw = activeCar ? activeCar.yaw : player.yaw;
+  // objective
+  const t = currentTarget();
+  if (t) {
+    mapCtx.fillStyle = '#ffd166';
+    mapCtx.beginPath();
+    mapCtx.moveTo(X(t.x), Z(t.z) - 7); mapCtx.lineTo(X(t.x) + 6, Z(t.z));
+    mapCtx.lineTo(X(t.x), Z(t.z) + 7); mapCtx.lineTo(X(t.x) - 6, Z(t.z));
+    mapCtx.closePath(); mapCtx.fill();
+    // arrow from the player toward it
+    const a = Math.atan2(t.x - p.x, t.z - p.z);
+    mapCtx.save();
+    mapCtx.translate(X(p.x), Z(p.z)); mapCtx.rotate(-a + Math.PI);
+    mapCtx.fillStyle = 'rgba(255,209,102,.9)';
+    mapCtx.beginPath(); mapCtx.moveTo(0, -20); mapCtx.lineTo(5, -11); mapCtx.lineTo(-5, -11); mapCtx.closePath(); mapCtx.fill();
+    mapCtx.restore();
+  }
+  // player
+  mapCtx.save();
+  mapCtx.translate(X(p.x), Z(p.z));
+  mapCtx.rotate(-yaw + Math.PI);
+  mapCtx.fillStyle = '#4cc9f0';
+  mapCtx.beginPath(); mapCtx.moveTo(0, -8); mapCtx.lineTo(6, 7); mapCtx.lineTo(0, 3.5); mapCtx.lineTo(-6, 7);
+  mapCtx.closePath(); mapCtx.fill();
+  mapCtx.restore();
+}
+
+function snapCamera() {
+  const f = activeCar ? activeCar.pos : player.pos;
+  const h = activeCar ? 2.35 : 1.5 + player.y;
+  camFocus.set(f.x, h, f.z);
+  const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+  camera.position.set(
+    camFocus.x - Math.sin(camYaw) * cp * camDist,
+    Math.max(1.3, camFocus.y - sp * camDist + 1.0),
+    camFocus.z - Math.cos(camYaw) * cp * camDist,
+  );
+  camera.lookAt(camFocus.x, camFocus.y + 0.25, camFocus.z);
 }
 
 function updateHUD() {
@@ -353,6 +523,11 @@ function tick() {
   } else {
     player.update(dt, input);
   }
+
+  // moving city
+  if (traffic) traffic.update(dt, player.pos);
+  if (crowd) crowd.update(dt);
+  updateWanted(dt);
 
   // objectives
   const target = currentTarget();
@@ -389,6 +564,7 @@ function tick() {
   if (freeCam) { camera.position.set(freeCam[0], freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], freeCam[4], freeCam[5]); }
   else updateCamera(dt);
   updateHUD();
+  drawMap(dt);
   renderer.render(scene, camera);
 }
 
@@ -427,11 +603,29 @@ window.__game = {
   pos: () => ({ x: player.pos.x, z: player.pos.z }),
   carPos: () => (activeCar ? { x: activeCar.pos.x, z: activeCar.pos.z, speed: activeCar.speed } : null),
   start: startGame,
-  teleport: (x, z) => player.placeAt(x, z),
+  teleport: (x, z) => { player.placeAt(x, z); snapCamera(); },
   enterNearestCar: toggleCar,
   teleportCar: (x, z) => { if (activeCar) { activeCar.pos.set(x, 0, z); activeCar.group.position.set(x, 0, z); } },
   nearCar: () => nearestCar().dist,
   setCam: (yaw, pitch) => { camYaw = yaw; camPitch = pitch; },
   freeCam: (a) => { freeCam = a; },
+  raycast: (nx, ny) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hit = rc.intersectObjects(scene.children, true)[0];
+    if (!hit) return null;
+    let n = hit.object, chain = [];
+    while (n && n !== scene) { chain.push(n.name || n.type); n = n.parent; }
+    return { chain: chain.join(' < '), geo: hit.object.geometry && hit.object.geometry.type,
+      mat: hit.object.material && hit.object.material.type,
+      color: hit.object.material && hit.object.material.color && '#' + hit.object.material.color.getHexString(),
+      point: [+hit.point.x.toFixed(1), +hit.point.y.toFixed(1), +hit.point.z.toFixed(1)],
+      dist: +hit.distance.toFixed(1), side: hit.object.material && hit.object.material.side };
+  },
+  scene: () => scene,
+  camera: () => camera,
+  camDebug: () => ({ yaw: camYaw, pitch: camPitch, dist: camDist, focus: camFocus.toArray().map(v=>+v.toFixed(2)), cam: camera.position.toArray().map(v=>+v.toFixed(2)), state }),
+  traffic: () => (traffic ? traffic.positions : []),
+  crowd: () => (crowd ? crowd.positions : []),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cars: cars.length, items: items.length }),
 };
