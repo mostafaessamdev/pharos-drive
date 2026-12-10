@@ -160,7 +160,7 @@ export class Player {
     this.pos.z += Math.cos(this.yaw) * step;
     resolveCircle(this.pos, this.radius, this.colliders);
 
-    if (input.jump && this.y <= 0.001) this.vy = 6.4;
+    if (input.jump && this.y <= 0.001) this.vy = this.jumpBoost || 6.4;
     this.vy -= 20 * dt;
     this.y += this.vy * dt;
     if (this.y < 0) { this.y = 0; this.vy = 0; }

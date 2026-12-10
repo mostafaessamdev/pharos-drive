@@ -72,6 +72,23 @@
   .btn.wide{grid-column:span 2; width:auto; border-radius:18px; height:56px; padding:0 16px;}
   .btn[hidden]{display:none !important;}
 
+  /* ---------- objective compass ---------- */
+  #compass{position:absolute; right:calc(14px + env(safe-area-inset-right)); top:calc(120px + env(safe-area-inset-top));
+    width:64px; height:64px; border-radius:50%; border:1px solid rgba(255,255,255,.25);
+    background:radial-gradient(circle at 50% 40%, rgba(9,17,28,.72), rgba(9,17,28,.5));
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,.3);}
+  #cneedle{width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent;
+    border-bottom:22px solid var(--accent); transform-origin:50% 65%; filter:drop-shadow(0 0 6px rgba(255,209,102,.7));}
+  #compass.off{display:none;}
+  /* ---------- shop ---------- */
+  #shopItems{display:flex; flex-direction:column; gap:10px; width:min(420px,86vw);}
+  .shopRow{pointer-events:auto; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:rgba(9,17,28,.72); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-align:right;}
+  .shopRow b{color:var(--accent); font-size:15px;}
+  .shopRow span{color:var(--dim); font-size:12px; display:block;}
+  .shopRow button{border:0; border-radius:999px; padding:10px 16px; font-family:inherit; font-weight:800;
+    font-size:13px; color:#20180a; background:linear-gradient(180deg,#ffe08a,#ffb703); cursor:pointer;}
+  .shopRow button:disabled{background:rgba(255,255,255,.14); color:#8fa3b6; cursor:default;}
   /* ---------- overlays ---------- */
   .overlay{position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
     flex-direction:column; gap:14px; text-align:center; padding:26px;
@@ -102,6 +119,7 @@
       <div id="speedo"><span id="mode">🚶</span><br><b id="spd">0</b></div>
     </div>
     <canvas id="map" width="208" height="208"></canvas>
+    <div id="compass"><div id="cneedle"></div></div>
     <div id="cash"><b id="money">$0</b></div>
     <div id="wanted" class="off"></div>
     <div id="toast"></div>
@@ -114,8 +132,17 @@
       <button class="btn" id="btnUse" hidden>اركب</button>
       <button class="btn small" id="btnJump">نطة</button>
       <button class="btn small" id="btnBrake">فرامل</button>
+      <button class="btn small" id="btnShop">متجر</button>
       <button class="btn wide" id="btnReset">رجّعني للكامبس</button>
     </div>
+  </div>
+
+  <div class="overlay hidden" id="shop">
+    <h2>متجر الكامبس</h2>
+    <h1>اشتري بفلوسك</h1>
+    <div id="shopItems"></div>
+    <p id="shopMsg">فلوسك: $0</p>
+    <button class="cta" id="shopClose">قفل</button>
   </div>
 
   <div class="overlay" id="loading">

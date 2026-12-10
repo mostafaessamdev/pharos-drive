@@ -25,7 +25,7 @@ let dragging = false, lastPointer = null;
 let missionIndex = 0, collected = 0;
 let cash = 0, wanted = 0, wantedUntil = 0, lastBump = 0;
 let traffic = null, crowd = null, crowd2 = null;
-let beacon;
+let beacon, fareMarker;
 let freeCam = null;
 
 const keys = new Set();
@@ -78,7 +78,10 @@ function build() {
     cars.push(new Car(scene, world.colliders, { x, z, rot, color: 0x9aa3ad, drivable: false }));
   }
   setBar(85);
-  for (const c of world.collectibles) items.push(createCollectible(scene, c));
+  for (const c of world.collectibles) {
+    const sp = freeSpot(c.x, c.z, 1.8);
+    items.push(createCollectible(scene, { ...c, x: sp.x, z: sp.z }));
+  }
 
   // moving city: traffic on the ring road, people on the pavements
   traffic = new Traffic(scene, makeLoop(world.roads.ring), 10, { lane: 3.6, speed: 12 });
@@ -92,6 +95,20 @@ function build() {
   ];
   crowd2 = new Crowd(scene, plazaLoops, 34);
   initMap();
+
+  // taxi fare marker at the gate
+  fareMarker = new THREE.Group();
+  const fareRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 6, 18),
+    new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.9 }));
+  fareRing.rotation.x = Math.PI / 2; fareRing.position.y = 0.25; fareMarker.add(fareRing);
+  const farePole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 6),
+    new THREE.MeshLambertMaterial({ color: 0x2b3242 }));
+  farePole.position.y = 1.2; fareMarker.add(farePole);
+  const fareLamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0x4cc9f0 }));
+  fareLamp.position.y = 2.5; fareMarker.add(fareLamp);
+  fareMarker.position.set(-8, 0, 240);
+  scene.add(fareMarker);
 
   // objective beacon
   beacon = new THREE.Group();
@@ -107,16 +124,70 @@ function build() {
 }
 
 // ---------------------------------------------------------------- missions
+// A chain of fourteen, then endless delivery work so the campus never runs dry.
 const M = [
-  { title: 'مهمة ١ — أول يوم', text: 'روح مكتبة الجامعة', at: 'library', r: 12 },
-  { title: 'مهمة ٢ — عجلة', text: 'اركب أي عربية وروح الموقف', at: 'parking', r: 14, car: true },
-  { title: 'مهمة ٣ — لمّ الحاجات', text: 'لمّ الـ٥ حاجات المنتشرة في الكامبس', collect: true },
-  { title: 'مهمة ٤ — البوابة', text: 'روح البوابة الرئيسية', at: 'gate', r: 12 },
+  { t: 'مهمة ١ — أول يوم', s: 'روح مكتبة الجامعة', at: 'library', r: 12 },
+  { t: 'مهمة ٢ — عجلة', s: 'اركب أي عربية وروح الموقف', at: 'parking', r: 14, car: true },
+  { t: 'مهمة ٣ — لمّ الحاجات', s: 'لمّ الـ٥ حاجات المنتشرة في الكامبس', collect: true },
+  { t: 'مهمة ٤ — البوابة', s: 'روح البوابة الرئيسية', at: 'gate', r: 12 },
+  { t: 'مهمة ٥ — توصيلة', s: 'خد الطلب من الكافيه ووصّله كلية الهندسة', from: 'cafe', at: 'engineering', r: 15 },
+  { t: 'مهمة ٦ — بسرعة', s: 'روح الملاعب قبل ما الوقت يخلص', at: 'pitch', r: 16, limit: 55 },
+  { t: 'مهمة ٧ — ركن غلط', s: 'لاقي الـ٣ عربيات الواقفة غلط', park: 3 },
+  { t: 'مهمة ٨ — القاعات', s: 'روح قاعات الكليات وارجع للبوابة', tour: ['hall', 'gate'], r: 14 },
+  { t: 'مهمة ٩ — صاحبك', s: 'خد صاحبك من البوابة ووصّله Student Hub', from: 'gate', at: 'club', r: 13, car: true },
+  { t: 'مهمة ١٠ — الإدارة', s: 'روح مبنى الإدارة', at: 'admin', r: 14 },
+  { t: 'مهمة ١١ — المول', s: 'روح مول Green Plaza', at: 'mall', r: 16 },
+  { t: 'مهمة ١٢ — الكافيه', s: 'روح الكافيه وقعد شوية', at: 'cafe', r: 12 },
+  { t: 'مهمة ١٣ — لفّة', s: 'لفّة: الملاعب ← الهندسة ← الساحة', tour: ['pitch', 'engineering', 'plaza'], r: 16 },
+  { t: 'مهمة ١٤ — آخر مشوار', s: 'ارجع للبوابة الرئيسية', at: 'gate', r: 12 },
 ];
+
+let missionStep = 0;        // index inside a tour
+let visitedFrom = false;    // the pickup half of a delivery mission
+let missionEnd = 0;         // deadline for timed missions
+let parkTargets = [];       // cars to "find" in the parking mission
+let parkFound = 0;
+let job = null;             // endless delivery work after the chain
+let jobsDone = 0;
+let jobClock = 0;
+let fareCool = 0;
+
+const PLACE = {
+  library: 'مكتبة الجامعة', engineering: 'كلية الهندسة', parking: 'الموقف', pitch: 'الملاعب',
+  hall: 'قاعات الكليات', mall: 'المول', cafe: 'الكافيه', admin: 'مبنى الإدارة', club: 'Student Hub',
+  gate: 'البوابة الرئيسية', plaza: 'الساحة', main: 'المبنى الرئيسي',
+};
+
+// Landmarks sit at building centres, which the player can never stand on.
+// Map each target to the closest reachable spot just outside its footprint.
+let rpCache = { t: null, p: null };
+function reachPoint(t) {
+  if (!t) return null;
+  if (rpCache.t === t) return rpCache.p;
+  let host = null, hd = 1e9;
+  for (const c of world.colliders) {
+    if (c.h !== undefined && c.h < 0.6) continue;
+    const hx = c.w / 2, hz = c.d / 2;
+    const dx = t.x - c.x, dz = t.z - c.z;
+    if (Math.abs(dx) <= hx && Math.abs(dz) <= hz) {
+      const pen = Math.min(hx - Math.abs(dx), hz - Math.abs(dz));
+      if (pen < hd) { hd = pen; host = { c, dx, dz, hx, hz }; }
+    }
+  }
+  let out = { x: t.x, z: t.z };
+  if (host) {
+    const { c, dx, dz, hx, hz } = host;
+    const outX = hx - Math.abs(dx), outZ = hz - Math.abs(dz);
+    if (outX <= outZ) out = { x: c.x + (dx >= 0 ? 1 : -1) * (hx + 3.2), z: t.z };
+    else out = { x: t.x, z: c.z + (dz >= 0 ? 1 : -1) * (hz + 3.2) };
+  }
+  rpCache = { t, p: out };
+  return out;
+}
 
 function currentTarget() {
   const m = M[missionIndex];
-  if (!m) return null;
+  if (!m) return job ? job.target : null;
   if (m.collect) {
     const left = items.filter((it) => !it.taken);
     if (!left.length) return null;
@@ -127,18 +198,59 @@ function currentTarget() {
     }
     return best;
   }
+  if (m.park) {
+    const left = parkTargets.filter((c) => !c.found);
+    if (!left.length) return null;
+    let best = left[0], bd = 1e9;
+    for (const c of left) {
+      const d = (c.pos.x - player.pos.x) ** 2 + (c.pos.z - player.pos.z) ** 2;
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best.pos;
+  }
+  if (m.tour) {
+    const key = m.tour[Math.min(missionStep, m.tour.length - 1)];
+    return world.landmarks[key];
+  }
+  if (m.from && !visitedFrom) return world.landmarks[m.from];
+  if (m.then && visitedFrom) return world.landmarks[m.then];
   return world.landmarks[m.at];
+}
+
+function targetName() {
+  const m = M[missionIndex];
+  if (!m) return job ? job.label : '';
+  if (m.collect) return `حاجات ${collected}/5`;
+  if (m.park) return `عربيات ${parkFound}/3`;
+  if (m.tour) return PLACE[m.tour[Math.min(missionStep, m.tour.length - 1)]] || '';
+  if (m.from && !visitedFrom) return PLACE[m.from] || '';
+  if (m.then && visitedFrom) return PLACE[m.then] || '';
+  return PLACE[m.at] || '';
+}
+
+function missionDistance() {
+  const t = currentTarget();
+  if (!t) return null;
+  const r = reachPoint(t) || t;
+  const p = activeCar ? activeCar.pos : player.pos;
+  return Math.round(Math.hypot(r.x - p.x, r.z - p.z));
 }
 
 function renderMission() {
   const m = M[missionIndex];
   if (!m) {
-    missionEl.innerHTML = '<b>خلصت كل المهام 🎉</b><span class="sub">الكامبس كله ليك — امشي واركب عربيات براحتك</span>';
-    beacon.visible = false;
+    if (!job) {
+      missionEl.innerHTML = '<b>وظايف حرة</b><span class="sub">استنى لحظة…</span>';
+      beacon.visible = false;
+      return;
+    }
+    missionEl.innerHTML = `<b>توصيلة #${jobsDone + 1}</b><span class="sub" id="msub">${job.label} · $${job.reward}</span>`;
+    beacon.visible = true;
     return;
   }
-  const sub = m.collect ? `<span class="sub">${collected}/5 — ${m.text}</span>` : `<span class="sub">${m.text}</span>`;
-  missionEl.innerHTML = `<b>${m.title}</b>${sub}`;
+  let sub = m.s;
+  if (m.limit) sub += ` · ${Math.ceil((missionEnd - performance.now()) / 1000)} ث`;
+  missionEl.innerHTML = `<b>${m.t}</b><span class="sub" id="msub">${sub}</span>`;
   beacon.visible = true;
 }
 
@@ -151,32 +263,244 @@ function toast(msg, ms = 1900) {
 
 function advance() {
   missionIndex++;
-  renderMission();
+  missionStep = 0;
+  visitedFrom = false;
+  parkTargets = []; parkFound = 0;
+  missionEnd = 0;
   addCash(250);
-  if (missionIndex >= M.length) toast('مبروك! خلصت كل المهام 🎉', 3200);
+  renderMission();
+  if (missionIndex >= M.length) { toast('خلصت الـ١٤ مهمة! من هنا شغل حر مستمر 🎉', 3200); startJob(); }
   else toast('تمام! المهمة اللي بعدها ظهرت', 2200);
+}
+
+function resetMission() {
+  missionStep = 0;
+  visitedFrom = false;
+  parkTargets = []; parkFound = 0;
+  missionEnd = 0;
+  const m = M[missionIndex];
+  if (m && m.limit) missionEnd = performance.now() + m.limit * 1000;
+  renderMission();
+}
+
+// endless work once the chain is done: a timed delivery to a named building
+function startJob() {
+  const keys = Object.keys(world.landmarks).filter((k) => k !== 'plaza' && (!job || k !== job.key));
+  const key = keys[(Math.random() * keys.length) | 0];
+  const t = world.landmarks[key];
+  const p = activeCar ? activeCar.pos : player.pos;
+  const d = Math.hypot(t.x - p.x, t.z - p.z);
+  job = {
+    key, target: t,
+    label: `روح ${PLACE[key] || key}`,
+    limit: 24 + d / 7,
+    end: performance.now() + (24 + d / 7) * 1000,
+    reward: 120 + Math.round(d / 4),
+  };
+  jobClock = 0;
+  renderMission();
+}
+
+function updateJob(dt) {
+  if (!job) return;
+  const left = (job.end - performance.now()) / 1000;
+  if (left <= 0) {
+    toast('خلص الوقت، وظيفة جديدة', 1700);
+    startJob();
+    return;
+  }
+  const p = activeCar ? activeCar.pos : player.pos;
+  const d = Math.hypot(job.target.x - p.x, job.target.z - p.z);
+  if (d < 15) {
+    addCash(job.reward, 'توصيلة تمت');
+    if (activeCar) addCash(40, 'بسرعة بالعربية');
+    jobsDone++;
+    job = null;
+    renderMission();
+    setTimeout(() => { if (!job && missionIndex >= M.length) startJob(); }, 1200);
+    return;
+  }
+  jobClock += dt;
+  if (jobClock > 0.25) {
+    jobClock = 0;
+    const el = document.getElementById('msub');
+    if (el) el.textContent = `${job.label} · ${Math.ceil(left)} ث · $${job.reward}`;
+  }
 }
 
 function checkMissions(dt) {
   const m = M[missionIndex];
-  if (!m) return;
+  if (!m) { updateJob(dt); return; }
+  if (m.limit) {
+    if (!missionEnd) missionEnd = performance.now() + m.limit * 1000;
+    if (performance.now() > missionEnd) {
+      toast('خلص الوقت! جرّب المهمة تاني', 1800);
+      resetMission();
+      return;
+    }
+  }
   if (m.collect) {
+    const cp = activeCar ? activeCar.pos : player.pos;
     for (const it of items) {
       if (it.taken) continue;
-      const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z);
-      if (d < 2.4) {
+      const d = Math.hypot(it.x - cp.x, it.z - cp.z);
+      if (d < (activeCar ? 3.4 : 2.4)) {
         it.taken = true; it.group.visible = false;
         collected++;
         addCash(50, collected >= 5 ? 'جمعت الخمسة كلهم!' : `حاجة ${collected}/5 ✔`);
         renderMission();
-        if (collected >= 5) advance();
+        if (collected >= 5) { advance(); respawnItems(); }
       }
     }
     return;
   }
-  const t = world.landmarks[m.at];
-  const near = Math.hypot(t.x - player.pos.x, t.z - player.pos.z) < m.r;
-  if (near && (!m.car || activeCar)) advance();
+  if (m.park) {
+    if (!parkTargets.length) {
+      const pool = cars.filter((c) => c.drivable);
+      for (let i = 0; i < m.park && pool.length; i++) {
+        const idx = (Math.random() * pool.length) | 0;
+        const c = pool.splice(idx, 1)[0];
+        c.found = false;
+        parkTargets.push(c);
+      }
+    }
+    const pp = activeCar ? activeCar.pos : player.pos;
+    for (const c of parkTargets) {
+      if (c.found) continue;
+      if (Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z) < 7) {
+        c.found = true; parkFound++;
+        addCash(60, `عربية ${parkFound}/3 ✔`);
+        renderMission();
+      }
+    }
+    if (parkFound >= parkTargets.length) advance();
+    return;
+  }
+  const t = currentTarget();
+  if (!t) return;
+  const p = activeCar ? activeCar.pos : player.pos;
+  const rp = reachPoint(t) || t;
+  const near = Math.hypot(rp.x - p.x, rp.z - p.z) < (m.r || 14);
+  if (!near) return;
+  if (m.car && !activeCar) { hint('اركب عربية الأول 🚗'); return; }
+  if (m.tour) {
+    missionStep++;
+    if (missionStep >= m.tour.length) { advance(); return; }
+    addCash(60, 'نقطة عدّت ✔');
+    renderMission();
+    return;
+  }
+  if (m.from && !visitedFrom) { visitedFrom = true; addCash(40, 'وصلت، كمّل للهدف'); renderMission(); return; }
+  advance();
+}
+
+// the five pickups come back somewhere new so collecting never runs out
+function freeSpot(x, z, r) {
+  for (let i = 0; i < 26; i++) {
+    let ok = true;
+    for (const c of world.colliders) {
+      if (c.h !== undefined && c.h < 0.6) continue;
+      if (Math.abs(x - c.x) < c.w / 2 + r && Math.abs(z - c.z) < c.d / 2 + r) { ok = false; break; }
+    }
+    if (ok) return { x, z };
+    const a = Math.random() * Math.PI * 2, d = 7 + Math.random() * 12;
+    x += Math.cos(a) * d; z += Math.sin(a) * d;
+  }
+  return { x, z };
+}
+
+function respawnItems() {
+  const keys = Object.keys(world.landmarks).filter((k) => k !== 'plaza');
+  items.forEach((it) => {
+    const k = keys[(Math.random() * keys.length) | 0];
+    const l = world.landmarks[k];
+    const s = freeSpot(l.x + (Math.random() - 0.5) * 26, l.z + (Math.random() - 0.5) * 26, 1.6);
+    it.x = s.x;
+    it.z = s.z;
+    it.group.position.set(it.x, 0, it.z);
+    it.taken = false;
+    it.group.visible = true;
+  });
+  collected = 0;
+  setTimeout(() => { if (items.length) renderMission(); }, 1400);
+}
+
+// a taxi fare waiting at the gate: touch the marker to take the job
+function updateFare(dt) {
+  if (fareCool > 0) fareCool -= dt;
+  if (!fareMarker) return;
+  const p = activeCar ? activeCar.pos : player.pos;
+  const d = Math.hypot(fareMarker.position.x - p.x, fareMarker.position.z - p.z);
+  fareMarker.rotation.y += dt * 1.2;
+  if (d < 5 && fareCool <= 0 && !job) {
+    fareCool = 8;
+    startJob();
+    addCash(30, 'فير جاهز');
+    toast('فير جديد من البوابة 🚕', 1800);
+  }
+}
+
+// ---------------------------------------------------------------- shop
+const SHOP = [
+  { id: 'speed', name: 'ترقية سرعة', desc: 'الجري أسرع والعربيات أسرع', price: 400 },
+  { id: 'car', name: 'عربية جديدة', desc: 'عربية سريعة مستنية في الساحة', price: 900 },
+  { id: 'jump', name: 'نطة أعلى', desc: 'نطة أعلى للشخصية', price: 250 },
+];
+const bought = { speed: false, car: false, jump: false };
+
+function renderShop() {
+  const box = $('shopItems');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const it of SHOP) {
+    const row = document.createElement('div');
+    row.className = 'shopRow';
+    const left = document.createElement('div');
+    left.innerHTML = `<b>${it.name}</b><span>${it.desc}</span>`;
+    const btn = document.createElement('button');
+    const owned = bought[it.id];
+    btn.textContent = owned ? 'تم' : `$${it.price}`;
+    btn.disabled = owned || cash < it.price;
+    btn.addEventListener('click', () => buy(it));
+    row.appendChild(left); row.appendChild(btn);
+    box.appendChild(row);
+  }
+  const msg = $('shopMsg');
+  if (msg) msg.textContent = `فلوسك: $${cash.toLocaleString('en-US')}`;
+}
+
+function buy(it) {
+  if (bought[it.id] || cash < it.price) return;
+  cash -= it.price;
+  moneyEl.textContent = '$' + cash.toLocaleString('en-US');
+  bought[it.id] = true;
+  if (it.id === 'speed') {
+    player.walkSpeed += 0.8; player.runSpeed += 1.8;
+    for (const c of cars) { c.maxSpeed += 4; c.accel = (c.accel || 13) + 2; }
+    toast('السرعة زادت ⚡');
+  } else if (it.id === 'jump') {
+    player.vy = (player.vy || 0) + 2.2;
+    player.jumpBoost = (player.jumpBoost || 6.4) + 2.2;
+    toast('نطة أعلى 🦘');
+  } else if (it.id === 'car') {
+    const nc = new Car(scene, world.colliders, { x: 8, z: 210, rot: Math.PI, color: 0xd93b3b });
+    nc.maxSpeed = 34; nc.accel = 17;
+    cars.push(nc);
+    toast('عربية جديدة في الساحة 🏎️');
+  }
+  renderShop();
+}
+
+function openShop() {
+  if (state !== 'playing') return;
+  renderShop();
+  $('shop').classList.remove('hidden');
+  state = 'shop';
+}
+
+function closeShop() {
+  $('shop').classList.add('hidden');
+  state = 'playing';
 }
 
 // ---------------------------------------------------------------- input
@@ -249,6 +573,10 @@ function setupInput() {
   btnBrake.addEventListener('pointercancel', brakeUp);
   btnBrake.addEventListener('pointerleave', brakeUp);
   btnReset.addEventListener('click', resetPlayer);
+  const btnShop = $('btnShop');
+  if (btnShop) btnShop.addEventListener('click', openShop);
+  const shopClose = $('shopClose');
+  if (shopClose) shopClose.addEventListener('click', closeShop);
   if (!isTouch) touchEl.style.display = 'none';
 }
 
@@ -533,6 +861,27 @@ function drawMap(dt) {
   mapCtx.restore();
 }
 
+function updateCompass() {
+  const t = currentTarget();
+  const compass = $('compass'), needle = $('cneedle');
+  if (!compass || !needle) return;
+  if (!t) { compass.classList.add('off'); return; }
+  compass.classList.remove('off');
+  const p = activeCar ? activeCar.pos : player.pos;
+  const rp = reachPoint(t) || t;
+  const bearing = Math.atan2(rp.x - p.x, rp.z - p.z);
+  let rel = bearing - camYaw;
+  while (rel > Math.PI) rel -= Math.PI * 2;
+  while (rel < -Math.PI) rel += Math.PI * 2;
+  needle.style.transform = `rotate(${rel}rad)`;
+  const el = document.getElementById('msub');
+  const dist = Math.round(Math.hypot(rp.x - p.x, rp.z - p.z));
+  if (el && state === 'playing') {
+    const base = el.dataset.base || (el.dataset.base = el.textContent.replace(/ · \d+ م$/, ''));
+    el.textContent = base + ` · ${dist} م`;
+  }
+}
+
 function snapCamera() {
   const f = activeCar ? activeCar.pos : player.pos;
   const h = activeCar ? 2.35 : 1.5 + player.y;
@@ -579,14 +928,16 @@ function tick() {
 
   // objectives
   const target = currentTarget();
+  const reach = reachPoint(target);
   if (target) {
-    beacon.position.set(target.x, 0, target.z);
+    beacon.position.set(reach.x, 0, reach.z);
     beacon.userData.ring.rotation.z += dt * 1.2;
     const d = Math.hypot(target.x - player.pos.x, target.z - player.pos.z);
     beacon.userData.ring.scale.setScalar(1 + Math.sin(performance.now() * 0.004) * 0.06);
     if (d < 60) hintEl.classList.remove('show');
   }
   checkMissions(dt);
+  updateFare(dt);
 
   // near-car prompt
   if (!activeCar) {
@@ -622,6 +973,7 @@ function tick() {
     }
   }
   updateHUD();
+  updateCompass();
   drawMap(dt);
   renderer.render(scene, camera);
 }
@@ -656,6 +1008,20 @@ main();
 window.__game = {
   get state() { return state; },
   get mission() { return missionIndex; },
+  get cash() { return cash; },
+  missionState: () => ({ index: missionIndex, step: missionStep, visitedFrom, target: currentTarget(), dist: missionDistance(), job: job && job.label, jobsDone }),
+  openShop: () => openShop(),
+  closeShop: () => closeShop(),
+  buyItem: (id) => { const it = SHOP.find((x) => x.id === id); if (it) { cash += it.price; buy(it); } return { cash, bought: { ...bought } }; },
+  addMoney: (n) => { cash += n; moneyEl.textContent = '$' + cash.toLocaleString('en-US'); return cash; },
+  respawnItems: () => respawnItems(),
+  jumpToCar: () => { const c = cars.find((x) => x.drivable); if (!c) return false; player.placeAt(c.pos.x + 2.0, c.pos.z); snapCamera(); toggleCar(); return !!activeCar; },
+  reach: () => { const t = currentTarget(); return t ? reachPoint(t) : null; },
+  mi: () => (M[missionIndex] ? JSON.parse(JSON.stringify(M[missionIndex])) : null),
+  itemPos: () => items.filter((i) => !i.taken).map((i) => ({ x: i.x, z: i.z })),
+  parkPos: () => parkTargets.filter((c) => !c.found).map((c) => ({ x: c.pos.x, z: c.pos.z })),
+  forceCheck: () => { checkMissions(0.016); return missionIndex; },
+  probe: () => ({ mi: missionIndex, t: currentTarget(), p: { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }, r: M[missionIndex] && M[missionIndex].r, state }),
   get collected() { return collected; },
   get inCar() { return !!activeCar; },
   pos: () => ({ x: player.pos.x, z: player.pos.z }),
